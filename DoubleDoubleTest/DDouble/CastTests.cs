@@ -23,6 +23,36 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void QuadDoubleDoubleTest() {
+            foreach (double value in new[] { -3.25d, 0d, -0d, double.Epsilon, double.MaxValue,
+                                             double.PositiveInfinity, double.NegativeInfinity, double.NaN }) {
+                qdouble widened = value;
+                long bits = BitConverter.DoubleToInt64Bits(value);
+                Assert.AreEqual(bits, BitConverter.DoubleToInt64Bits((double)widened.Hi));
+                Assert.AreEqual(ddouble.Zero, widened.Lo);
+                Assert.AreEqual(bits, BitConverter.DoubleToInt64Bits((double)widened));
+            }
+        }
+
+        [TestMethod]
+        public void QuadDoubleDoubleRoundingTest() {
+            ddouble midpoint = new ddouble(1d, double.ScaleB(1d, -53));
+            double offset = double.ScaleB(1d, -108);
+
+            Assert.AreEqual(1d, (double)(qdouble)midpoint);
+            Assert.AreEqual(1d, (double)new qdouble(midpoint, -offset));
+            Assert.AreEqual(double.BitIncrement(1d), (double)new qdouble(midpoint, offset));
+            Assert.AreEqual(double.BitDecrement(-1d), (double)new qdouble(-midpoint, -offset));
+
+            double near_max = double.ScaleB(1d, 969);
+            Assert.AreEqual(double.MaxValue, (double)new qdouble(new ddouble(double.MaxValue, -near_max), 2d * near_max));
+            Assert.AreEqual(double.PositiveInfinity, (double)new qdouble(double.MaxValue, 2d * near_max));
+            ddouble just_below_midpoint = new ddouble(2d * near_max, -double.Epsilon);
+            Assert.AreEqual(double.MaxValue, (double)new qdouble(double.MaxValue, just_below_midpoint));
+            Assert.AreEqual(double.MinValue, (double)new qdouble(double.MinValue, -just_below_midpoint));
+        }
+
+        [TestMethod]
         public void BigIntegerTest() {
             Assert.AreEqual(0d, (double)(ddouble)(BigInteger)(0));
             Assert.AreEqual(1d, (double)(ddouble)(BigInteger)(1));

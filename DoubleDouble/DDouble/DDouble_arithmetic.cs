@@ -449,6 +449,15 @@ namespace DoubleDouble {
             return new ddouble((hi, lo));
         }
 
+        internal static (ddouble hi, ddouble lo) Multiply(ddouble a, double b) {
+            ddouble hi = Multiply(a.hi, b);
+            if (!IsFinite(hi) || IsZero(hi)) {
+                return (hi.hi, Zero);
+            }
+
+            return TwoSum(hi, Multiply(a.lo, b));
+        }
+
         internal static (ddouble hi, ddouble lo) Multiply(ddouble a, ddouble b) {
             ddouble hi = Multiply(a.hi, b.hi);
             if (!IsFinite(hi) || IsZero(hi)) {
