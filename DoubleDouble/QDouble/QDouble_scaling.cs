@@ -1,22 +1,13 @@
 namespace DoubleDouble {
     public sealed partial class qdouble {
-        public static int ILogB(qdouble x) => ddouble.ILogB(x.GetNormalizedParts().hi);
+        public static int ILogB(qdouble x) => ddouble.ILogB(x.hi);
 
         public static qdouble Ldexp(qdouble x, int n) {
             if (n == 0) {
                 return x;
             }
 
-            ddouble hi = ddouble.Ldexp(x.hi, n), lo = ddouble.Ldexp(x.lo, n);
-            if (ddouble.IsFinite(hi) && ddouble.IsFinite(lo)) {
-                return new qdouble(hi, lo);
-            }
-
-            // Normalize overlapping components before scaling past the exponent range.
-            (hi, lo) = x.GetNormalizedParts();
-            hi = ddouble.Ldexp(hi, n);
-
-            return ddouble.IsFinite(hi) ? new qdouble(hi, ddouble.Ldexp(lo, n)) : hi;
+            return new qdouble(ddouble.Ldexp(x.hi, n), ddouble.Ldexp(x.lo, n));
         }
 
         public static qdouble Ldexp(qdouble x, long n) => Ldexp(x, (int)long.Clamp(n, int.MinValue, int.MaxValue));
@@ -26,7 +17,7 @@ namespace DoubleDouble {
         public static qdouble ScaleB(qdouble x, long n) => Ldexp(x, n);
 
         public static (int exp, qdouble value) Frexp(qdouble x) {
-            (ddouble hi, ddouble lo) = x.GetNormalizedParts();
+            (ddouble hi, ddouble lo) = x.GetParts();
             if (!ddouble.IsFinite(hi)) {
                 return (0, ddouble.NaN);
             }
@@ -82,7 +73,7 @@ namespace DoubleDouble {
         private static qdouble AdjustScaleValue(qdouble x, int shift, int max_exp) {
             return max_exp switch {
                 int.MaxValue => ddouble.NaN,
-                int.MinValue => x.GetNormalizedParts().hi,
+                int.MinValue => x,
                 _ => Ldexp(x, shift),
             };
         }

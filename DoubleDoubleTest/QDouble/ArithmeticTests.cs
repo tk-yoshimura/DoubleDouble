@@ -20,8 +20,8 @@ namespace DoubleDoubleTest.QDouble {
             Assert.AreEqual(head, sum.Hi);
             Assert.AreEqual((ddouble)u, sum.Lo);
 
-            qdouble unnormalized_zero = new qdouble(double.MaxValue, -double.MaxValue);
-            sum = unnormalized_zero + unnormalized_zero;
+            qdouble zero = new qdouble(double.MaxValue, -double.MaxValue);
+            sum = zero + zero;
             Assert.AreEqual(ddouble.Zero, sum.Hi);
             Assert.AreEqual(ddouble.Zero, sum.Lo);
         }

@@ -6,9 +6,34 @@ namespace DoubleDoubleTest.QDouble {
     [TestClass]
     public class NumericTests {
         [TestMethod]
+        public void ConstructorNormalizationTest() {
+            qdouble overlap = new qdouble(1d, 1d);
+            Assert.AreEqual((ddouble)2d, overlap.Hi);
+            Assert.AreEqual(ddouble.Zero, overlap.Lo);
+
+            double t = double.ScaleB(1d, -54);
+            double midpoint = double.ScaleB(1d, -107);
+            ddouble head = new ddouble(1d, t);
+            qdouble lower = new qdouble(head, midpoint);
+            qdouble upper = new qdouble(new ddouble(1d, double.BitIncrement(t)), -midpoint);
+            Assert.AreEqual(head, lower.Hi);
+            Assert.AreEqual((ddouble)midpoint, lower.Lo);
+            Assert.AreEqual(lower.Hi, upper.Hi);
+            Assert.AreEqual(lower.Lo, upper.Lo);
+
+            qdouble infinity = new qdouble(double.PositiveInfinity, double.NegativeInfinity);
+            Assert.IsTrue(ddouble.IsPositiveInfinity(infinity.Hi));
+            Assert.AreEqual(ddouble.Zero, infinity.Lo);
+            qdouble negative_zero = new qdouble(-0d, 0d);
+            Assert.IsTrue(ddouble.IsMinusZero(negative_zero.Hi));
+            Assert.AreEqual(ddouble.Zero, negative_zero.Lo);
+        }
+
+        [TestMethod]
         public void ILogBScaleBTest() {
+            double middle = double.ScaleB(1d, -51);
             double tail = double.ScaleB(1d, -110);
-            qdouble value = new qdouble(8d, tail);
+            qdouble value = new qdouble(new ddouble(8d, middle), tail);
             Assert.AreEqual(3, qdouble.ILogB(value));
             Assert.AreEqual(3, qdouble.ILogB(new qdouble(0d, -8d)));
             Assert.AreEqual(int.MinValue, qdouble.ILogB(-0d));
@@ -16,7 +41,7 @@ namespace DoubleDoubleTest.QDouble {
             Assert.AreEqual(int.MaxValue, qdouble.ILogB(double.PositiveInfinity));
 
             qdouble scaled = qdouble.Ldexp(value, -3);
-            Assert.AreEqual(ddouble.One, scaled.Hi);
+            Assert.AreEqual(new ddouble(1d, middle / 8d), scaled.Hi);
             Assert.AreEqual((ddouble)double.ScaleB(tail, -3), scaled.Lo);
             Assert.AreEqual(value, qdouble.ScaleB(scaled, 3L));
             Assert.AreEqual(scaled, qdouble.ScaleB(value, -3));
@@ -30,11 +55,12 @@ namespace DoubleDoubleTest.QDouble {
 
         [TestMethod]
         public void FrexpTest() {
+            double middle = double.ScaleB(1d, -51);
             double tail = double.ScaleB(1d, -110);
-            qdouble value = new qdouble(8d, tail);
+            qdouble value = new qdouble(new ddouble(8d, middle), tail);
             (int exp, qdouble fraction) = qdouble.Frexp(value);
             Assert.AreEqual(3, exp);
-            Assert.AreEqual(ddouble.One, fraction.Hi);
+            Assert.AreEqual(new ddouble(1d, middle / 8d), fraction.Hi);
             Assert.AreEqual((ddouble)(tail / 8d), fraction.Lo);
             Assert.AreEqual(value, qdouble.Ldexp(fraction, exp));
 
@@ -92,8 +118,11 @@ namespace DoubleDoubleTest.QDouble {
 
             Assert.AreEqual(1d, (double)qdouble.Abs(new qdouble(1d, -2d)));
             Assert.AreEqual(-2d, (double)qdouble.CopySign(2d, new qdouble(1d, -2d)));
-            Assert.IsFalse(double.IsNegative((double)qdouble.Abs(-0d)));
-            Assert.IsTrue(double.IsNegative((double)qdouble.CopySign(0d, -0d)));
+            qdouble abs_zero = qdouble.Abs(-0d), signed_zero = qdouble.CopySign(0d, -0d);
+            Assert.IsFalse(double.IsNegative((double)abs_zero));
+            Assert.IsTrue(double.IsNegative((double)signed_zero));
+            Assert.IsTrue(ddouble.IsPlusZero(abs_zero.Lo));
+            Assert.IsTrue(ddouble.IsPlusZero(signed_zero.Lo));
         }
 
         [TestMethod]
@@ -119,9 +148,20 @@ namespace DoubleDoubleTest.QDouble {
             Assert.IsTrue(exact == integer && integer == exact);
             Assert.IsTrue(exact > (double)integer);
 
-            qdouble large = new qdouble(double.MaxValue, double.ScaleB(1d, 970));
-            qdouble larger = new qdouble(double.MaxValue, new ddouble(double.ScaleB(1d, 970), double.Epsilon));
-            Assert.IsTrue(large > double.MaxValue && large < larger && larger < double.PositiveInfinity);
+            double t = double.ScaleB(1d, -54), midpoint = double.ScaleB(1d, -107);
+            qdouble a = new qdouble(new ddouble(1d, -t), -midpoint);
+            qdouble b = new qdouble(new ddouble(1d, double.BitDecrement(t)), -2d * t);
+            Assert.IsTrue(a == b && a <= b && a >= b);
+            Assert.AreEqual(0, a.CompareTo(b));
+
+            double half_gap = double.ScaleB(1d, 970);
+            qdouble below_overflow = new qdouble(double.MaxValue, new ddouble(half_gap, -double.Epsilon));
+            qdouble smaller = new qdouble(new ddouble(double.MaxValue, half_gap / 2d), -double.Epsilon);
+            qdouble overflow = new qdouble(double.MaxValue, half_gap);
+            Assert.IsTrue(smaller < below_overflow);
+            Assert.IsTrue(below_overflow > double.MaxValue && below_overflow < overflow);
+            Assert.IsTrue(ddouble.IsPositiveInfinity(overflow.Hi));
+            Assert.AreEqual(ddouble.Zero, overflow.Lo);
         }
 
         [TestMethod]

@@ -18,8 +18,10 @@ namespace DoubleDoubleTest.DDouble {
 
             ddouble correction = double.ScaleB(1d, -108);
             qdouble value = new qdouble(1d, correction);
-            Assert.AreEqual(correction, value.Lo);
-            Assert.AreEqual(new ddouble(1d, (double)correction), (ddouble)value);
+            ddouble expected = new ddouble(1d, (double)correction);
+            Assert.AreEqual(expected, value.Hi);
+            Assert.AreEqual(ddouble.Zero, value.Lo);
+            Assert.AreEqual(expected, (ddouble)value);
         }
 
         [TestMethod]
