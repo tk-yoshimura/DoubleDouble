@@ -8,6 +8,21 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class CastTests {
         [TestMethod]
+        public void QuadDoubleTest() {
+            ddouble original = ddouble.Pi;
+            qdouble widened = original;
+            Assert.AreEqual(original, widened.Hi);
+            Assert.AreEqual(ddouble.Zero, widened.Lo);
+            Assert.AreEqual(original, (ddouble)widened);
+            Assert.IsTrue(ddouble.IsMinusZero((ddouble)(qdouble)ddouble.MinusZero));
+
+            ddouble correction = double.ScaleB(1d, -108);
+            qdouble value = new qdouble(1d, correction);
+            Assert.AreEqual(correction, value.Lo);
+            Assert.AreEqual(new ddouble(1d, (double)correction), (ddouble)value);
+        }
+
+        [TestMethod]
         public void BigIntegerTest() {
             Assert.AreEqual(0d, (double)(ddouble)(BigInteger)(0));
             Assert.AreEqual(1d, (double)(ddouble)(BigInteger)(1));

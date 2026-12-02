@@ -449,38 +449,27 @@ namespace DoubleDouble {
             return new ddouble((hi, lo));
         }
 
-        private static (ddouble hi, ddouble lo) Multiply(ddouble a, ddouble b) {
+        internal static (ddouble hi, ddouble lo) Multiply(ddouble a, ddouble b) {
             ddouble hi = Multiply(a.hi, b.hi);
             if (!IsFinite(hi) || IsZero(hi)) {
                 return (hi.hi, Zero);
             }
 
-            ddouble lo = Zero;
-            ddouble term = Multiply(a.hi, b.lo) + lo;
-            ddouble next = hi + term;
-            if (!IsFinite(next)) {
-                return (next, Zero);
+            (hi, ddouble lo) = TwoSum(hi, Multiply(a.hi, b.lo));
+            if (!IsFinite(hi)) {
+                return (hi, Zero);
             }
 
-            lo = term - (next - hi);
-            hi = next;
-
-            term = Multiply(a.lo, b.hi) + lo;
-            next = hi + term;
-            if (!IsFinite(next)) {
-                return (next, Zero);
+            // Retain the rounding error from applying the Kahan correction as well as from the sum.
+            (ddouble term, ddouble error) = TwoSum(Multiply(a.lo, b.hi), lo);
+            (hi, lo) = TwoSum(hi, term);
+            if (!IsFinite(hi)) {
+                return (hi, Zero);
             }
 
-            lo = term - (next - hi);
-            hi = next;
-
-            term = Multiply(a.lo, b.lo) + lo;
-            next = hi + term;
-            if (!IsFinite(next)) {
-                return (next, Zero);
-            }
-
-            return (next, term - (next - hi));
+            (term, error) = TwoSum(Multiply(a.lo, b.lo), lo + error);
+            (hi, lo) = TwoSum(hi, term);
+            return (hi, IsFinite(hi) ? lo + error : Zero);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -490,6 +479,34 @@ namespace DoubleDouble {
             double c = (a - (s - t)) + (b - t);
 
             return (s, c);
+        }
+
+        internal static (ddouble hi, ddouble lo) TwoSum(ddouble a, ddouble b) {
+            if (IsZero(a)) {
+                return (IsZero(b) ? (ddouble)(a.hi + b.hi) : b, Zero);
+            }
+            if (IsZero(b)) {
+                return (a, Zero);
+            }
+
+            (double head, double head_error) = double.Abs(a.hi) >= double.Abs(b.hi)
+                ? TwoSum(a.hi, b.hi) : TwoSum(b.hi, a.hi);
+            if (!double.IsFinite(head)) {
+                return (head, Zero);
+            }
+
+            (double tail, double tail_error) = TwoSum(a.lo, b.lo);
+            (double middle, double middle_error) = TwoSum(head_error, tail);
+            (double sum, double sum_error) = TwoSum(head, middle);
+            if (!double.IsFinite(sum)) {
+                return (sum, Zero);
+            }
+
+            (double residual, double residual_error) = TwoSum(middle_error, tail_error);
+            (double low, double low_error) = TwoSum(sum_error, residual);
+            (double hi, double lo) = TwoSum(sum, low);
+
+            return double.IsFinite(hi) ? (new ddouble((hi, lo)), (ddouble)low_error + residual_error) : (hi, Zero);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
