@@ -517,6 +517,42 @@ namespace DoubleDoubleTest.DDouble {
             Assert.AreEqual(ddouble.Zero, lo);
         }
 
+        [TestMethod]
+        public void FusedMultiplyAddTest() {
+            Assert.AreEqual((ddouble)10d, ddouble.FusedMultiplyAdd(2d, 3d, 4d));
+
+            double t = double.ScaleB(1d, -54);
+            double u = double.ScaleB(1d, -55);
+            ddouble a = new ddouble(1d, t);
+
+            Assert.AreEqual((ddouble)double.ScaleB(1d, -108),
+                ddouble.FusedMultiplyAdd(a, a, new ddouble(-1d, -2d * t)));
+            Assert.AreEqual((ddouble)(-double.ScaleB(1d, -109)),
+                ddouble.FusedMultiplyAdd(a, new ddouble(1d, -u), new ddouble(-1d, -u)));
+            Assert.AreEqual(a, ddouble.FusedMultiplyAdd(0d, 2d, a));
+        }
+
+        [TestMethod]
+        public void FusedMultiplyAddRangeTest() {
+            Assert.AreEqual(ddouble.MaxValue, ddouble.FusedMultiplyAdd(ddouble.MaxValue, 2d, ddouble.MinValue));
+            Assert.AreEqual(ddouble.MaxValue, ddouble.FusedMultiplyAdd(2d, ddouble.MaxValue, ddouble.MinValue));
+            Assert.IsTrue(ddouble.IsPositiveInfinity(ddouble.FusedMultiplyAdd(ddouble.MaxValue, 2d, 0d)));
+
+            double offset = double.ScaleB(1d, 969);
+            Assert.AreEqual(new ddouble(double.MaxValue, offset),
+                ddouble.FusedMultiplyAdd(new ddouble(double.MaxValue, -offset), 1d, 2d * offset));
+            Assert.AreEqual(new ddouble(double.BitDecrement(double.MaxValue), -2d * offset),
+                ddouble.FusedMultiplyAdd(-6d * offset, 1d, double.MaxValue));
+
+            Assert.AreEqual((ddouble)double.Epsilon,
+                ddouble.FusedMultiplyAdd(new ddouble(0.5d, double.ScaleB(1d, -55)), double.Epsilon, 0d));
+            Assert.IsTrue(ddouble.IsMinusZero(ddouble.FusedMultiplyAdd(double.Epsilon, 0.5d, -double.Epsilon)));
+            Assert.IsTrue(ddouble.IsMinusZero(ddouble.FusedMultiplyAdd(ddouble.MinusZero, 2d, ddouble.MinusZero)));
+
+            Assert.IsTrue(ddouble.IsNegativeInfinity(ddouble.FusedMultiplyAdd(ddouble.MaxValue, 2d, ddouble.NegativeInfinity)));
+            Assert.IsTrue(ddouble.IsNaN(ddouble.FusedMultiplyAdd(0d, ddouble.PositiveInfinity, 1d)));
+        }
+
         private static (ddouble hi, ddouble lo) MultiplyWithCompensation(ddouble a, ddouble b) {
             MethodInfo method = typeof(ddouble).GetMethod(
                 "Multiply", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(ddouble), typeof(ddouble)], null);
