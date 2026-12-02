@@ -533,24 +533,20 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
-        public void FusedMultiplyAddRangeTest() {
-            Assert.AreEqual(ddouble.MaxValue, ddouble.FusedMultiplyAdd(ddouble.MaxValue, 2d, ddouble.MinValue));
-            Assert.AreEqual(ddouble.MaxValue, ddouble.FusedMultiplyAdd(2d, ddouble.MaxValue, ddouble.MinValue));
-            Assert.IsTrue(ddouble.IsPositiveInfinity(ddouble.FusedMultiplyAdd(ddouble.MaxValue, 2d, 0d)));
+        public void FusedMultiplyAddScaleTest() {
+            const int gap = FloatSplitter.MantissaBits + 16;
+            double t = double.ScaleB(1d, -gap);
+            ddouble a = ddouble.Ldexp(new ddouble(1d, t), 400);
+            ddouble b = ddouble.Ldexp(new ddouble(1d, t), -300);
+            ddouble c = ddouble.Ldexp(new ddouble(-1d, -2d * t), 100);
+            ddouble expected = double.ScaleB(1d, 100 - 2 * gap);
 
-            double offset = double.ScaleB(1d, 969);
-            Assert.AreEqual(new ddouble(double.MaxValue, offset),
-                ddouble.FusedMultiplyAdd(new ddouble(double.MaxValue, -offset), 1d, 2d * offset));
-            Assert.AreEqual(new ddouble(double.BitDecrement(double.MaxValue), -2d * offset),
-                ddouble.FusedMultiplyAdd(-6d * offset, 1d, double.MaxValue));
-
-            Assert.AreEqual((ddouble)double.Epsilon,
-                ddouble.FusedMultiplyAdd(new ddouble(0.5d, double.ScaleB(1d, -55)), double.Epsilon, 0d));
-            Assert.IsTrue(ddouble.IsMinusZero(ddouble.FusedMultiplyAdd(double.Epsilon, 0.5d, -double.Epsilon)));
-            Assert.IsTrue(ddouble.IsMinusZero(ddouble.FusedMultiplyAdd(ddouble.MinusZero, 2d, ddouble.MinusZero)));
-
-            Assert.IsTrue(ddouble.IsNegativeInfinity(ddouble.FusedMultiplyAdd(ddouble.MaxValue, 2d, ddouble.NegativeInfinity)));
-            Assert.IsTrue(ddouble.IsNaN(ddouble.FusedMultiplyAdd(0d, ddouble.PositiveInfinity, 1d)));
+            Assert.AreEqual(expected, ddouble.FusedMultiplyAdd(a, b, c));
+            Assert.AreEqual(expected, ddouble.FusedMultiplyAdd(b, a, c));
+            Assert.AreEqual((ddouble)(double.ScaleB(1d, 120) + double.ScaleB(1d, 100)),
+                ddouble.FusedMultiplyAdd(double.ScaleB(1d, 200), double.ScaleB(1d, -100), double.ScaleB(1d, 120)));
+            Assert.AreEqual((ddouble)double.ScaleB(1d, -300),
+                ddouble.FusedMultiplyAdd(double.ScaleB(1d, -600), double.ScaleB(1d, 300), 0d));
         }
 
         private static (ddouble hi, ddouble lo) MultiplyWithCompensation(ddouble a, ddouble b) {

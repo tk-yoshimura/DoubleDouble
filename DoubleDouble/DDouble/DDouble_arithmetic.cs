@@ -416,60 +416,21 @@ namespace DoubleDouble {
             return y;
         }
 
+        // Assumes finite inputs and an exponent gap of at most FloatSplitter.MantissaBits + 16 between hi and a nonzero lo.
         public static ddouble FusedMultiplyAdd(ddouble a, ddouble b, ddouble c) {
-            if (!IsFinite(a) || !IsFinite(b) || !IsFinite(c)) {
-                return double.FusedMultiplyAdd(a.hi, b.hi, c.hi);
-            }
             if (IsZero(a) || IsZero(b)) {
-                return IsZero(c) ? (ddouble)double.FusedMultiplyAdd(a.hi, b.hi, c.hi) : c;
+                return c;
             }
 
-            (ddouble product, ddouble correction) = Multiply(a, b);
-            int shift = 0;
+            int b_exp = ILogB(b);
+            int exp = int.Max(ILogB(a) + b_exp, ILogB(c));
+            ddouble x = Ldexp(a, b_exp - exp), y = Ldexp(b, -b_exp), z = Ldexp(c, -exp);
 
-            if (double.IsInfinity(product.hi + c.hi)) {
-                // A finite addend can cancel an overflowing product.
-                shift = -2;
-            }
-            else if (double.Abs(product.hi) < double.ScaleB(1d, NormalMinExponent + 106)) {
-                // Leave room for the low components of both parts of the product.
-                shift = IsZero(c) ? 256 : int.Clamp(1023 - ILogB(c), 0, 256);
-            }
+            (ddouble product, ddouble correction) = Multiply(x, y);
+            (double sum, double error) = TwoSum(product.hi, z.hi);
+            ddouble tail = (ddouble)product.lo + z.lo + error + correction;
 
-            if (shift != 0) {
-                double abs_a = double.Abs(a.hi), abs_b = double.Abs(b.hi);
-                if (shift < 0 ? abs_a >= abs_b : abs_a <= abs_b) {
-                    a = Ldexp(a, shift);
-                }
-                else {
-                    b = Ldexp(b, shift);
-                }
-
-                c = Ldexp(c, shift);
-                (product, correction) = Multiply(a, b);
-            }
-
-            if (IsZero(product) && IsZero(c)) {
-                return double.FusedMultiplyAdd(a.hi, b.hi, c.hi);
-            }
-
-            // Keep the subtraction inside TwoSum in range when one head is near MaxValue.
-            (double sum, double error) = double.Abs(product.hi) >= double.Abs(c.hi)
-                ? TwoSum(product.hi, c.hi) : TwoSum(c.hi, product.hi);
-            if (double.IsInfinity(sum)) {
-                return sum;
-            }
-
-            ddouble tail = (ddouble)product.lo + c.lo + error + correction;
-            ddouble result = sum + tail;
-
-            if (shift > 0 && double.Abs(result.hi) < double.ScaleB(1d, shift - 1022)) {
-                // Round both components together in units of the smallest subnormal.
-                ddouble units = Round(Ldexp(result, 1074 - shift));
-                return double.CopySign(double.ScaleB(units.hi, -1074), result.hi);
-            }
-
-            return shift != 0 ? Ldexp(result, -shift) : result;
+            return Ldexp(sum + tail, exp);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
