@@ -1,15 +1,15 @@
 namespace DoubleDouble {
     public sealed partial class qdouble : IComparable, IComparable<qdouble>, IEquatable<qdouble> {
-        public static bool operator <(qdouble a, qdouble b) => a is not null && b is not null && CompareParts(a.GetParts(), b.GetParts()) < 0;
+        public static bool operator <(qdouble a, qdouble b) => a is not null && b is not null && CompareParts(a.hi, a.lo, b.hi, b.lo) < 0;
 
         public static bool operator >(qdouble a, qdouble b) => b < a;
 
-        public static bool operator <=(qdouble a, qdouble b) => a is not null && b is not null && CompareParts(a.GetParts(), b.GetParts()) <= 0;
+        public static bool operator <=(qdouble a, qdouble b) => a is not null && b is not null && CompareParts(a.hi, a.lo, b.hi, b.lo) <= 0;
 
         public static bool operator >=(qdouble a, qdouble b) => b <= a;
 
         public static bool operator ==(qdouble a, qdouble b) {
-            return a is null ? b is null : b is not null && CompareParts(a.GetParts(), b.GetParts()) == 0;
+            return a is null ? b is null : b is not null && CompareParts(a.hi, a.lo, b.hi, b.lo) == 0;
         }
 
         public static bool operator !=(qdouble a, qdouble b) => !(a == b);
@@ -83,7 +83,7 @@ namespace DoubleDouble {
                 return 1;
             }
 
-            return CompareParts(GetParts(), other.GetParts()) ?? hi.Hi.CompareTo(other.hi.Hi);
+            return CompareParts(hi, lo, other.hi, other.lo) ?? hi.Hi.CompareTo(other.hi.Hi);
         }
 
         public int CompareTo(object obj) {
@@ -102,7 +102,7 @@ namespace DoubleDouble {
                 return false;
             }
 
-            int? comparison = CompareParts(GetParts(), other.GetParts());
+            int? comparison = CompareParts(hi, lo, other.hi, other.lo);
             return comparison == 0 || (comparison is null && ddouble.IsNaN(hi) && ddouble.IsNaN(other.hi));
         }
 
@@ -111,11 +111,11 @@ namespace DoubleDouble {
         public override int GetHashCode() => ((double)this).GetHashCode();
 
         private static int? CompareScalar(qdouble a, ddouble b) {
-            return a is null ? null : CompareParts(a.GetParts(), (b, ddouble.Zero));
+            return a is null ? null : CompareParts(a.hi, a.lo, b, ddouble.Zero);
         }
 
         private static qdouble Select(qdouble a, qdouble b, bool maximum) {
-            int? comparison = CompareParts(a.GetParts(), b.GetParts());
+            int? comparison = CompareParts(a.hi, a.lo, b.hi, b.lo);
             if (comparison is null && ddouble.IsNaN(a.hi)) {
                 return a;
             }
@@ -123,21 +123,21 @@ namespace DoubleDouble {
             return (maximum ? comparison > 0 : comparison < 0) ? a : b;
         }
 
-        private static int? CompareParts((ddouble hi, ddouble lo) a, (ddouble hi, ddouble lo) b) {
-            if (ddouble.IsNaN(a.hi) || ddouble.IsNaN(b.hi)) {
+        private static int? CompareParts(ddouble a_hi, ddouble a_lo, ddouble b_hi, ddouble b_lo) {
+            if (ddouble.IsNaN(a_hi) || ddouble.IsNaN(b_hi)) {
                 return null;
             }
 
-            int upper = a.hi.CompareTo(b.hi), lower = a.lo.CompareTo(b.lo);
+            int upper = a_hi.CompareTo(b_hi), lower = a_lo.CompareTo(b_lo);
             if (upper == 0) {
                 return lower;
             }
-            if (lower == 0 || upper == lower || !ddouble.IsFinite(a.hi) || !ddouble.IsFinite(b.hi)) {
+            if (lower == 0 || upper == lower || !ddouble.IsFinite(a_hi) || !ddouble.IsFinite(b_hi)) {
                 return upper;
             }
 
             // Opposing differences can cancel at a rounding boundary.
-            return Subtract(a, b).hi.CompareTo(ddouble.Zero);
+            return Subtract((a_hi, a_lo), (b_hi, b_lo)).hi.CompareTo(ddouble.Zero);
         }
     }
 }

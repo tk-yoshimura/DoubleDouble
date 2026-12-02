@@ -17,7 +17,7 @@ namespace DoubleDouble {
         public static qdouble ScaleB(qdouble x, long n) => Ldexp(x, n);
 
         public static (int exp, qdouble value) Frexp(qdouble x) {
-            (ddouble hi, ddouble lo) = x.GetParts();
+            ddouble hi = x.hi;
             if (!ddouble.IsFinite(hi)) {
                 return (0, ddouble.NaN);
             }
@@ -28,7 +28,7 @@ namespace DoubleDouble {
             int exp = ddouble.ILogB(hi);
             ddouble bound = double.ScaleB(1d, exp);
             bool negative = ddouble.IsNegative(hi);
-            int? comparison = CompareParts((hi, lo), (negative ? -bound : bound, ddouble.Zero));
+            int? comparison = CompareParts(hi, x.lo, negative ? -bound : bound, ddouble.Zero);
             if (negative ? comparison > 0 : comparison < 0) {
                 exp--;
             }

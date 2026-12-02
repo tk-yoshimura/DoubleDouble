@@ -3,7 +3,31 @@ namespace DoubleDouble {
     public sealed partial class qdouble {
         private readonly ddouble hi, lo;
 
-        public qdouble(ddouble hi, ddouble lo) : this(NormalizeInput(hi, lo)) { }
+        public qdouble(ddouble hi, ddouble lo) {
+            if (!ddouble.IsFinite(hi) || ddouble.IsZero(lo)) {
+                (this.hi, this.lo) = (hi, ddouble.Zero);
+                return;
+            }
+
+            (ddouble sum, ddouble error) = ddouble.TwoSum(hi, lo);
+            if (ddouble.IsInfinity(sum) && ddouble.IsFinite(lo)) {
+                bool negative = ddouble.IsNegative(sum);
+                (ddouble a, ddouble b) = negative ? (-hi, -lo) : (hi, lo);
+                if (a.Hi < b.Hi) {
+                    (a, b) = (b, a);
+                }
+
+                // Subtract MaxValue before summing to retain the low words at the overflow midpoint.
+                (ddouble excess, ddouble residual) = ddouble.TwoSum(a - double.MaxValue, b);
+                if ((excess - double.ScaleB(1d, 970)) + residual < 0d) {
+                    ddouble upper = new ddouble((double.MaxValue, excess.Hi));
+                    ddouble lower = (ddouble)excess.Lo + residual;
+                    (sum, error) = negative ? (-upper, -lower) : (upper, lower);
+                }
+            }
+
+            (this.hi, this.lo) = (sum, error);
+        }
 
         private qdouble((ddouble hi, ddouble lo) parts) {
             (hi, lo) = parts;
@@ -20,43 +44,8 @@ namespace DoubleDouble {
         public static explicit operator double(qdouble value) {
             ArgumentNullException.ThrowIfNull(value);
 
-            return RoundToDouble(value.hi, value.lo);
-        }
-
-        public static implicit operator qdouble(ddouble value) {
-            return new qdouble((value, ddouble.Zero));
-        }
-
-        public static explicit operator ddouble(qdouble value) {
-            ArgumentNullException.ThrowIfNull(value);
-
-            return ddouble.IsZero(value.lo) ? value.hi : value.hi + value.lo;
-        }
-
-        private static (ddouble hi, ddouble lo) NormalizeInput(ddouble hi, ddouble lo) {
-            if (!ddouble.IsFinite(hi) || ddouble.IsZero(lo)) {
-                return (hi, ddouble.Zero);
-            }
-
-            (ddouble sum, ddouble error) = ddouble.TwoSum(hi, lo);
-            if (!ddouble.IsInfinity(sum) || !ddouble.IsFinite(lo)) {
-                return (sum, error);
-            }
-
-            bool negative = ddouble.IsNegative(sum);
-            (ddouble excess, ddouble residual) = GetOverflowExcess(hi, lo, negative);
-            if (!IsBelowOverflowMidpoint(excess, residual)) {
-                return (sum, ddouble.Zero);
-            }
-
-            ddouble upper = new ddouble((double.MaxValue, excess.Hi));
-            ddouble lower = (ddouble)excess.Lo + residual;
-
-            return negative ? (-upper, -lower) : (upper, lower);
-        }
-
-        private static double RoundToDouble(ddouble sum, ddouble error) {
-            double rounded = sum.Hi;
+            double rounded = value.hi.Hi;
+            ddouble error = value.lo;
             if (ddouble.IsZero(error)) {
                 return rounded;
             }
@@ -67,27 +56,21 @@ namespace DoubleDouble {
             double gap = double.IsFinite(next) ? next - rounded
                 : rounded - (upward ? double.BitDecrement(rounded) : double.BitIncrement(rounded));
             double half_gap = gap * 0.5d;
-            ddouble offset = (sum.Lo - half_gap) + error;
+            ddouble offset = (value.hi.Lo - half_gap) + error;
             bool past_midpoint = upward ? offset > 0d : offset < 0d;
             bool odd_tie = ddouble.IsZero(offset) && (BitConverter.DoubleToInt64Bits(rounded) & 1L) != 0L;
 
             return half_gap != 0d && (past_midpoint || odd_tie) ? next : rounded;
         }
 
-        private static (ddouble hi, ddouble lo) GetOverflowExcess(ddouble a, ddouble b, bool negative) {
-            if (negative) {
-                (a, b) = (-a, -b);
-            }
-            if (a.Hi < b.Hi) {
-                (a, b) = (b, a);
-            }
-
-            // Subtract MaxValue before summing to retain the low words at the overflow midpoint.
-            return ddouble.TwoSum(a - double.MaxValue, b);
+        public static implicit operator qdouble(ddouble value) {
+            return new qdouble((value, ddouble.Zero));
         }
 
-        private static bool IsBelowOverflowMidpoint(ddouble excess, ddouble residual) {
-            return (excess - double.ScaleB(1d, 970)) + residual < 0d;
+        public static explicit operator ddouble(qdouble value) {
+            ArgumentNullException.ThrowIfNull(value);
+
+            return ddouble.IsZero(value.lo) ? value.hi : value.hi + value.lo;
         }
     }
 }

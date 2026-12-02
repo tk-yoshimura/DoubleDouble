@@ -9,17 +9,15 @@ namespace DoubleDouble {
         public static qdouble operator +(ulong a, qdouble b) => (ddouble)a + b;
 
         public static qdouble operator +(qdouble a, ddouble b) {
-            (ddouble hi, ddouble lo) = a.GetParts();
-            return new qdouble(Add(hi, b, lo));
+            return new qdouble(Add(a.hi, b, a.lo));
         }
 
         public static qdouble operator +(ddouble a, qdouble b) {
-            (ddouble hi, ddouble lo) = b.GetParts();
-            return new qdouble(Add(a, hi, lo));
+            return new qdouble(Add(a, b.hi, b.lo));
         }
 
         public static qdouble operator +(qdouble a, qdouble b) {
-            return new qdouble(Add(a.GetParts(), b.GetParts()));
+            return new qdouble(Add((a.hi, a.lo), (b.hi, b.lo)));
         }
 
         public static qdouble operator -(qdouble a, double b) => a - (ddouble)b;
@@ -31,27 +29,24 @@ namespace DoubleDouble {
         public static qdouble operator -(ulong a, qdouble b) => (ddouble)a - b;
 
         public static qdouble operator -(qdouble a, ddouble b) {
-            (ddouble hi, ddouble lo) = a.GetParts();
-            return new qdouble(Add(hi, -b, lo));
+            return new qdouble(Add(a.hi, -b, a.lo));
         }
 
         public static qdouble operator -(ddouble a, qdouble b) {
-            (ddouble hi, ddouble lo) = b.GetParts();
-            return new qdouble(Add(a, -hi, -lo));
+            return new qdouble(Add(a, -b.hi, -b.lo));
         }
 
         public static qdouble operator -(qdouble a, qdouble b) {
-            return new qdouble(Subtract(a.GetParts(), b.GetParts()));
+            return new qdouble(Subtract((a.hi, a.lo), (b.hi, b.lo)));
         }
 
         public static qdouble operator *(qdouble a, double b) {
-            (ddouble upper, ddouble lower) = a.GetParts();
-            (ddouble hi, ddouble lo) = ddouble.Multiply(upper, b);
+            (ddouble hi, ddouble lo) = ddouble.Multiply(a.hi, b);
             if (!ddouble.IsFinite(hi) || ddouble.IsZero(hi)) {
                 return hi;
             }
 
-            return new qdouble(Normalize(hi, ddouble.FusedMultiplyAdd(lower, b, lo)));
+            return new qdouble(Normalize(hi, ddouble.FusedMultiplyAdd(a.lo, b, lo)));
         }
 
         public static qdouble operator *(double a, qdouble b) => b * a;
@@ -62,27 +57,24 @@ namespace DoubleDouble {
         public static qdouble operator *(ulong a, qdouble b) => (ddouble)a * b;
 
         public static qdouble operator *(qdouble a, ddouble b) {
-            (ddouble hi, ddouble lo) = a.GetParts();
-            return new qdouble(Multiply(hi, b, lo, b));
+            return new qdouble(Multiply(a.hi, b, a.lo, b));
         }
 
         public static qdouble operator *(ddouble a, qdouble b) {
-            (ddouble hi, ddouble lo) = b.GetParts();
-            return new qdouble(Multiply(a, hi, a, lo));
+            return new qdouble(Multiply(a, b.hi, a, b.lo));
         }
 
         public static qdouble operator *(qdouble a, qdouble b) {
-            return new qdouble(Multiply(a.GetParts(), b.GetParts()));
+            return new qdouble(Multiply((a.hi, a.lo), (b.hi, b.lo)));
         }
 
         public static qdouble operator /(qdouble a, double b) {
-            (ddouble hi, ddouble lo) dividend = a.GetParts();
-            ddouble hi = dividend.hi / b;
+            ddouble hi = a.hi / b;
             if (!ddouble.IsFinite(hi) || ddouble.IsZero(hi)) {
                 return hi;
             }
 
-            (ddouble hi, ddouble lo) hirem = Subtract(dividend, Multiply(hi, b));
+            (ddouble hi, ddouble lo) hirem = Subtract((a.hi, a.lo), Multiply(hi, b));
             ddouble lo = hirem.hi / b;
             (ddouble hi, ddouble lo) lorem = Subtract(hirem, Multiply(lo, b));
             lo += lorem.hi / b;
@@ -91,8 +83,7 @@ namespace DoubleDouble {
         }
 
         public static qdouble operator /(double a, qdouble b) {
-            (ddouble hi, ddouble lo) divisor = b.GetParts();
-            return new qdouble(Divide(a, divisor, a / divisor.hi));
+            return new qdouble(Divide(a, (b.hi, b.lo), a / b.hi));
         }
 
         public static qdouble operator /(qdouble a, long b) => a / (ddouble)b;
@@ -101,13 +92,12 @@ namespace DoubleDouble {
         public static qdouble operator /(ulong a, qdouble b) => (ddouble)a / b;
 
         public static qdouble operator /(qdouble a, ddouble b) {
-            (ddouble hi, ddouble lo) dividend = a.GetParts();
-            ddouble hi = dividend.hi / b;
+            ddouble hi = a.hi / b;
             if (!ddouble.IsFinite(hi) || ddouble.IsZero(hi)) {
                 return hi;
             }
 
-            (ddouble hi, ddouble lo) hirem = Subtract(dividend, Multiply(hi, b));
+            (ddouble hi, ddouble lo) hirem = Subtract((a.hi, a.lo), Multiply(hi, b));
             ddouble lo = hirem.hi / b;
             (ddouble hi, ddouble lo) lorem = Subtract(hirem, Multiply(lo, b));
             lo += lorem.hi / b;
@@ -116,12 +106,11 @@ namespace DoubleDouble {
         }
 
         public static qdouble operator /(ddouble a, qdouble b) {
-            (ddouble hi, ddouble lo) divisor = b.GetParts();
-            return new qdouble(Divide(a, divisor, a / divisor.hi));
+            return new qdouble(Divide(a, (b.hi, b.lo), a / b.hi));
         }
 
         public static qdouble operator /(qdouble a, qdouble b) {
-            return new qdouble(Divide(a.GetParts(), b.GetParts()));
+            return new qdouble(Divide((a.hi, a.lo), (b.hi, b.lo)));
         }
 
         private static (ddouble hi, ddouble lo) Add(ddouble a, ddouble b, ddouble lower) {
@@ -211,10 +200,6 @@ namespace DoubleDouble {
             lo += lorem.hi / b.hi;
 
             return Normalize(hi, lo);
-        }
-
-        private (ddouble hi, ddouble lo) GetParts() {
-            return (hi, lo);
         }
 
         private static (ddouble hi, ddouble lo) Normalize(ddouble hi, ddouble lo) {
