@@ -53,5 +53,29 @@
 
             return (hi52, lo53);
         }
+
+        public static (UInt64 m0, UInt64 m1, UInt64 m2, UInt64 m3) Split(UInt64 b0, UInt64 b1, UInt64 b2, UInt64 b3) {
+            if (b0 < MantissaTopBit) {
+                throw new ArgumentException("Illegal mantissa.");
+            }
+
+            const int lower_bits = MantissaBits + 1;
+            const int shift0 = UInt64Bits - MantissaBits;
+            const int shift1 = shift0 + UInt64Bits - lower_bits;
+            const int shift2 = shift1 + UInt64Bits - lower_bits;
+            const int shift3 = shift2 + UInt64Bits - lower_bits;
+
+            UInt64 m0 = b0 >> shift0;
+            UInt64 m1 = ((b0 << (UInt64Bits - shift1)) | (b1 >> shift1)) & Bits53Mask;
+            UInt64 m2 = ((b1 << (UInt64Bits - shift2)) | (b2 >> shift2)) & Bits53Mask;
+            UInt64 m3 = ((b2 << (UInt64Bits - shift3)) | (b3 >> shift3)) & Bits53Mask;
+
+            m3 += (b3 >> (shift3 - 1)) & 1uL;
+            m2 += m3 >> lower_bits;
+            m1 += m2 >> lower_bits;
+            m0 += m1 >> lower_bits;
+
+            return (m0, m1 & Bits53Mask, m2 & Bits53Mask, m3 & Bits53Mask);
+        }
     }
 }

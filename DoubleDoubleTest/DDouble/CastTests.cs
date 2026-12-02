@@ -55,6 +55,44 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void QuadDoubleBitsTest() {
+            const ulong b0 = 0x8000_0000_0000_0200uL, b1 = 1uL << 46, b2 = 1uL << 59, b3 = 1uL << 55;
+            ddouble hi = new ddouble(1d, double.ScaleB(1d, -54) + double.ScaleB(1d, -81));
+            ddouble lo = new ddouble(double.ScaleB(1d, -132), double.ScaleB(1d, -200));
+
+            qdouble positive = (1, 0, b0, b1, b2, b3);
+            Assert.AreEqual(hi, positive.Hi);
+            Assert.AreEqual(lo, positive.Lo);
+
+            qdouble negative = (-1, 3, b0, b1, b2, b3);
+            Assert.AreEqual(-ddouble.Ldexp(hi, 3), negative.Hi);
+            Assert.AreEqual(-ddouble.Ldexp(lo, 3), negative.Lo);
+        }
+
+        [TestMethod]
+        public void QuadDoubleBitsRoundingTest() {
+            const ulong top = 0x8000_0000_0000_0000uL, guard = 1uL << 44;
+            qdouble below = (1, 0, top, 0uL, 0uL, guard - 1);
+            qdouble rounded = (1, 0, top, 0uL, 0uL, guard);
+            qdouble carry = (1, 0, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue);
+
+            Assert.AreEqual((qdouble)1d, below);
+            Assert.AreEqual(new qdouble(1d, double.ScaleB(1d, -210)), rounded);
+            Assert.AreEqual((qdouble)2d, carry);
+        }
+
+        [TestMethod]
+        public void QuadDoubleBitsValidationTest() {
+            qdouble zero = (0, 0, 0uL, 0uL, 0uL, 0uL);
+            Assert.AreEqual(ddouble.Zero, zero.Hi);
+            Assert.AreEqual(ddouble.Zero, zero.Lo);
+
+            Assert.ThrowsExactly<ArgumentException>(() => { _ = (qdouble)(0, 1, 0uL, 0uL, 0uL, 0uL); });
+            Assert.ThrowsExactly<ArgumentException>(() => { _ = (qdouble)(0, 0, 0uL, 0uL, 0uL, 1uL); });
+            Assert.ThrowsExactly<ArgumentException>(() => { _ = (qdouble)(1, 0, 1uL, 0uL, 0uL, 0uL); });
+        }
+
+        [TestMethod]
         public void BigIntegerTest() {
             Assert.AreEqual(0d, (double)(ddouble)(BigInteger)(0));
             Assert.AreEqual(1d, (double)(ddouble)(BigInteger)(1));

@@ -72,5 +72,26 @@ namespace DoubleDouble {
 
             return ddouble.IsZero(value.lo) ? value.hi : value.hi + value.lo;
         }
+
+        public static implicit operator qdouble((int sign, int exponent, UInt64 b0, UInt64 b1, UInt64 b2, UInt64 b3) bits) {
+            if (bits.sign == 0) {
+                if (bits.exponent != 0 || (bits.b0 | bits.b1 | bits.b2 | bits.b3) != 0uL) {
+                    throw new ArgumentException("Invalid zero set.");
+                }
+
+                return 0d;
+            }
+
+            (UInt64 m0, UInt64 m1, UInt64 m2, UInt64 m3) = IntegerSplitter.Split(bits.b0, bits.b1, bits.b2, bits.b3);
+            const int lower_bits = IntegerSplitter.MantissaBits + 1;
+            int exp = checked(bits.exponent - (IntegerSplitter.MantissaBits - 1));
+
+            ddouble hi = new ddouble(double.ScaleB((double)m0, exp), double.ScaleB((double)m1, checked(exp - lower_bits)));
+            ddouble lo = new ddouble(
+                double.ScaleB((double)m2, checked(exp - 2 * lower_bits)),
+                double.ScaleB((double)m3, checked(exp - 3 * lower_bits)));
+
+            return bits.sign >= 0 ? new qdouble(hi, lo) : new qdouble(-hi, -lo);
+        }
     }
 }
