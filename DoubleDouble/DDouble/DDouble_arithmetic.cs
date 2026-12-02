@@ -432,6 +432,40 @@ namespace DoubleDouble {
             return new ddouble((hi, lo));
         }
 
+        private static (ddouble hi, ddouble lo) Multiply(ddouble a, ddouble b) {
+            ddouble hi = Multiply(a.hi, b.hi);
+            if (!IsFinite(hi) || IsZero(hi)) {
+                return (hi.hi, Zero);
+            }
+
+            ddouble lo = Zero;
+            ddouble term = Multiply(a.hi, b.lo) + lo;
+            ddouble next = hi + term;
+            if (!IsFinite(next)) {
+                return (next, Zero);
+            }
+
+            lo = term - (next - hi);
+            hi = next;
+
+            term = Multiply(a.lo, b.hi) + lo;
+            next = hi + term;
+            if (!IsFinite(next)) {
+                return (next, Zero);
+            }
+
+            lo = term - (next - hi);
+            hi = next;
+
+            term = Multiply(a.lo, b.lo) + lo;
+            next = hi + term;
+            if (!IsFinite(next)) {
+                return (next, Zero);
+            }
+
+            return (next, term - (next - hi));
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static (double s, double c) TwoSum(double a, double b) {
             double s = a + b;

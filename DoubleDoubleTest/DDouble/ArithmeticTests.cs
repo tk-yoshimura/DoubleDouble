@@ -2,6 +2,7 @@ using DoubleDouble;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PrecisionTestTools;
 using System;
+using System.Reflection;
 
 namespace DoubleDoubleTest.DDouble {
     [TestClass]
@@ -455,6 +456,73 @@ namespace DoubleDoubleTest.DDouble {
                     Assert.IsTrue(!ddouble.IsFinite(x * y) || ddouble.IsPositive(x * y));
                 }
             }
+        }
+
+        [TestMethod]
+        public void MultiplyWithCompensationTest() {
+            double x = double.BitIncrement(1d);
+            (ddouble hi, ddouble lo) = MultiplyWithCompensation(x, x);
+            Assert.AreEqual(new ddouble(1d + double.ScaleB(1d, -51), double.ScaleB(1d, -104)), hi);
+            Assert.AreEqual(ddouble.Zero, lo);
+
+            double t = double.ScaleB(1d, -54);
+            double u = double.ScaleB(1d, -55);
+            (hi, lo) = MultiplyWithCompensation(new ddouble(1d, t), new ddouble(1d, t));
+            Assert.AreEqual(new ddouble(1d, 2d * t), hi);
+            Assert.AreEqual((ddouble)double.ScaleB(1d, -108), lo);
+
+            (hi, lo) = MultiplyWithCompensation(new ddouble(1d, t), new ddouble(1d, -u));
+            Assert.AreEqual(new ddouble(1d, u), hi);
+            Assert.AreEqual((ddouble)(-double.ScaleB(1d, -109)), lo);
+
+            (hi, lo) = MultiplyWithCompensation(new ddouble(1d, t), new ddouble(1d, -t));
+            Assert.AreEqual(new ddouble(1d, -double.ScaleB(1d, -108)), hi);
+            Assert.AreEqual(ddouble.Zero, lo);
+        }
+
+        [TestMethod]
+        public void MultiplyWithCompensationCarryTest() {
+            // Each cross term is too small to change the running sum on its own.
+            double t = double.ScaleB(1d, -108);
+            ddouble a = new ddouble(1.5d, t), b = new ddouble(double.BitIncrement(1d), t);
+
+            (ddouble hi, ddouble lo) = MultiplyWithCompensation(a, b);
+
+            ddouble expected_hi = new ddouble(1.5d + double.ScaleB(1d, -51), -double.ScaleB(1d, -53) + double.ScaleB(1d, -106));
+            ddouble expected_lo = new ddouble(-double.ScaleB(3d, -109) + double.ScaleB(1d, -160), double.ScaleB(1d, -216));
+            Assert.AreEqual(expected_hi, hi);
+            Assert.AreEqual(expected_lo, lo);
+        }
+
+        [TestMethod]
+        public void MultiplyWithCompensationSpecialValuesTest() {
+            (ddouble hi, ddouble lo) = MultiplyWithCompensation(ddouble.MinusZero, 2d);
+            Assert.IsTrue(ddouble.IsMinusZero(hi));
+            Assert.AreEqual(ddouble.Zero, lo);
+
+            (hi, lo) = MultiplyWithCompensation(ddouble.PositiveInfinity, -2d);
+            Assert.IsTrue(ddouble.IsNegativeInfinity(hi));
+            Assert.AreEqual(ddouble.Zero, lo);
+
+            (hi, lo) = MultiplyWithCompensation(ddouble.Zero, ddouble.PositiveInfinity);
+            Assert.IsTrue(ddouble.IsNaN(hi));
+            Assert.AreEqual(ddouble.Zero, lo);
+
+            (hi, lo) = MultiplyWithCompensation(ddouble.MaxValue, 2d);
+            Assert.IsTrue(ddouble.IsPositiveInfinity(hi));
+            Assert.AreEqual(ddouble.Zero, lo);
+
+            (hi, lo) = MultiplyWithCompensation(ddouble.MaxValue, new ddouble(1d, double.ScaleB(1d, -53)));
+            Assert.IsTrue(ddouble.IsPositiveInfinity(hi));
+            Assert.AreEqual(ddouble.Zero, lo);
+        }
+
+        private static (ddouble hi, ddouble lo) MultiplyWithCompensation(ddouble a, ddouble b) {
+            MethodInfo method = typeof(ddouble).GetMethod(
+                "Multiply", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(ddouble), typeof(ddouble)], null);
+            Assert.IsNotNull(method);
+
+            return ((ddouble hi, ddouble lo))method.Invoke(null, [a, b]);
         }
 
         [TestMethod]
