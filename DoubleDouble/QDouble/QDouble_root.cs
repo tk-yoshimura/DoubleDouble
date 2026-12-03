@@ -98,33 +98,11 @@ namespace DoubleDouble {
             return Ldexp(y, scale);
 
             qdouble Refine(qdouble y) {
-                (int power_exponent, qdouble power_fraction) = RootPower(y, degree);
+                (int power_exponent, qdouble power_fraction) = IntegerPowerParts(y, degree);
                 qdouble h = (Ldexp(fraction, remainder - power_exponent) - power_fraction) / power_fraction / (double)degree;
 
                 // Quadratic expansion of (1 + degree * h)^(1 / degree).
                 return y + y * h * (1d - h * ((degree - 1) * 0.5d));
-            }
-        }
-
-        private static (int exponent, qdouble fraction) RootPower(qdouble x, long degree) {
-            int exponent = 0;
-            qdouble fraction = 1d;
-            (int factor_exponent, qdouble factor) = Frexp(x);
-
-            // Keep each power normalized even when the unscaled power is subnormal or overflows.
-            while (true) {
-                if ((degree & 1) != 0) {
-                    (int shift, fraction) = Frexp(fraction * factor);
-                    exponent += factor_exponent + shift;
-                }
-
-                degree >>= 1;
-                if (degree == 0) {
-                    return (exponent, fraction);
-                }
-
-                (int factor_shift, factor) = Frexp(factor * factor);
-                factor_exponent = 2 * factor_exponent + factor_shift;
             }
         }
     }

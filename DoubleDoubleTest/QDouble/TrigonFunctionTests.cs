@@ -1,6 +1,8 @@
 using DoubleDouble;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Globalization;
+using System.Numerics;
 
 namespace DoubleDoubleTest.QDouble {
     [TestClass]
@@ -116,6 +118,154 @@ namespace DoubleDoubleTest.QDouble {
             Assert.IsTrue(qdouble.IsMinusZero(qdouble.Tan(qdouble.MinusZero)));
             Assert.AreEqual(qdouble.One, qdouble.CosPi(qdouble.MinusZero));
             Assert.AreEqual(qdouble.One, qdouble.Cos(qdouble.MinusZero));
+        }
+
+        [TestMethod]
+        public void PiFunctionBranchesTest() {
+            for (int i = -64; i <= 64; i++) {
+                AssertTrig(double.ScaleB(i, -4), pi_scaled: true);
+            }
+
+            double offset = double.ScaleB(1d, -160);
+            foreach (double boundary in new[] { double.ScaleB(1d, -12), 0.25d, 0.5d, 0.75d, 1d, 1.25d, 1.5d, 1.75d, 2d, 4d }) {
+                AssertBothSigns(new qdouble(boundary, -offset), pi_scaled: true);
+                AssertBothSigns(new qdouble(boundary, offset), pi_scaled: true);
+            }
+
+            foreach (qdouble x in new qdouble[] { double.Epsilon, new qdouble(double.ScaleB(1d, 950), 0.25d), double.MaxValue, qdouble.MaxValue }) {
+                AssertBothSigns(x, pi_scaled: true);
+            }
+            AssertSpecialArguments(pi_scaled: true);
+        }
+
+        [TestMethod]
+        public void RadianFunctionBranchesTest() {
+            for (int i = -64; i <= 64; i++) {
+                AssertTrig(double.ScaleB(i, -4), pi_scaled: false);
+            }
+
+            double tiny_threshold = double.ScaleB(1d, -106);
+            foreach (qdouble x in new qdouble[] {
+                double.Epsilon, double.ScaleB(1d, -107), double.BitDecrement(tiny_threshold), tiny_threshold, double.BitIncrement(tiny_threshold),
+                double.BitDecrement(0.75d), double.BitIncrement(0.75d),
+                double.ScaleB(1d, 900), new qdouble(double.ScaleB(1d, 900), 0.125d), double.MaxValue, qdouble.MaxValue,
+            }) {
+                AssertBothSigns(x, pi_scaled: false);
+            }
+
+            double offset = double.ScaleB(1d, -160);
+            for (int i = 1; i <= 8; i++) {
+                qdouble boundary = qdouble.ScaleB(qdouble.Pi * (double)i, -2);
+                AssertBothSigns(boundary - offset, pi_scaled: false);
+                AssertBothSigns(boundary, pi_scaled: false);
+                AssertBothSigns(boundary + offset, pi_scaled: false);
+            }
+            AssertSpecialArguments(pi_scaled: false);
+        }
+
+        // Fixed-point pi from the Chudnovsky series, with 480 fractional decimal digits.
+        private const string reference_pi_digits =
+            "31415926535897932384626433832795028841971693993751058209749445923078164062862089" +
+            "98628034825342117067982148086513282306647093844609550582231725359408128481117450" +
+            "28410270193852110555964462294895493038196442881097566593344612847564823378678316" +
+            "52712019091456485669234603486104543266482133936072602491412737245870066063155881" +
+            "74881520920962829254091715364367892590360011330530548820466521384146951941511609" +
+            "43305727036575959195309218611738193261179310511854807446237996274956735188575272" +
+            "4";
+        private static readonly BigInteger reference_pi = BigInteger.Parse(reference_pi_digits, CultureInfo.InvariantCulture);
+        private static readonly BigInteger reference_scale = BigInteger.Pow(10, reference_pi_digits.Length - 1);
+        private static readonly BigInteger reference_scale_squared = reference_scale * reference_scale;
+        private static readonly BigInteger binary_scale = BigInteger.One << 1074;
+
+        private static void AssertSpecialArguments(bool pi_scaled) {
+            foreach (qdouble x in new[] { qdouble.MinusZero, qdouble.NaN, qdouble.PositiveInfinity, qdouble.NegativeInfinity }) {
+                AssertTrig(x, pi_scaled);
+            }
+        }
+
+        private static void AssertBothSigns(qdouble x, bool pi_scaled) {
+            AssertTrig(x, pi_scaled);
+            AssertTrig(-x, pi_scaled);
+        }
+
+        private static void AssertTrig(qdouble x, bool pi_scaled) {
+            (qdouble sin, qdouble cos, qdouble tan) = pi_scaled
+                ? (qdouble.SinPi(x), qdouble.CosPi(x), qdouble.TanPi(x))
+                : (qdouble.Sin(x), qdouble.Cos(x), qdouble.Tan(x));
+            string unit = pi_scaled ? "pi" : "radian";
+            if (!qdouble.IsFinite(x)) {
+                Assert.IsTrue(qdouble.IsNaN(sin) && qdouble.IsNaN(cos) && qdouble.IsNaN(tan), $"{unit} input {x}");
+                return;
+            }
+
+            BigInteger units = BinaryUnits(x.Hi.Hi) + BinaryUnits(x.Hi.Lo) + BinaryUnits(x.Lo.Hi) + BinaryUnits(x.Lo.Lo);
+            BigInteger half_turn = binary_scale >> 1;
+            if (units.IsZero || (pi_scaled && (units % half_turn).IsZero)) {
+                int quadrant = (int)((BigInteger.Abs(units) / half_turn) & 3);
+                double signed_zero = qdouble.IsNegative(x) ? -0d : 0d;
+                double expected_sin = quadrant switch { 1 => qdouble.IsNegative(x) ? -1d : 1d, 3 => qdouble.IsNegative(x) ? 1d : -1d, _ => signed_zero };
+                double expected_cos = quadrant switch { 0 => 1d, 2 => -1d, _ => 0d };
+                double expected_tan = (quadrant & 1) == 0 ? signed_zero : double.CopySign(double.PositiveInfinity, signed_zero);
+                AssertExact(expected_sin, sin, "sin");
+                AssertExact(expected_cos, cos, "cos");
+                AssertExact(expected_tan, tan, "tan");
+                return;
+            }
+
+            BigInteger period = reference_pi << 1;
+            BigInteger angle = pi_scaled
+                ? (units % (binary_scale << 1)) * reference_pi / binary_scale
+                : (units * reference_scale / binary_scale) % period;
+            if (BigInteger.Abs(angle) > reference_pi) {
+                angle -= angle.Sign * period;
+            }
+
+            BigInteger square = angle * angle;
+            BigInteger sin_reference = SumTaylor(angle, square, 2);
+            BigInteger cos_reference = SumTaylor(reference_scale, square, 1);
+            AssertReference(sin_reference, sin, "sin");
+            AssertReference(cos_reference, cos, "cos");
+            AssertReference(sin_reference * reference_scale / cos_reference, tan, "tan");
+
+            void AssertExact(double expected, qdouble actual, string function) {
+                Assert.AreEqual((qdouble)expected, actual, $"{function}, {unit} input {x}");
+                if (expected == 0d) {
+                    Assert.AreEqual(double.IsNegative(expected), qdouble.IsNegative(actual), $"{function}, {unit} input {x}");
+                }
+            }
+
+            void AssertReference(BigInteger reference, qdouble actual, string function) {
+                qdouble expected = qdouble.Parse(reference.ToString(CultureInfo.InvariantCulture) + "e-" + (reference_pi_digits.Length - 1));
+                if (qdouble.IsInfinity(expected)) {
+                    Assert.AreEqual(expected, actual, $"{function}, {unit} input {x}");
+                }
+                else {
+                    Assert.IsTrue(qdouble.Abs(expected - actual) <= qdouble.Abs(expected) * 2e-62,
+                        $"{function}, {unit} input {x:e63}, expected {expected:e63}, actual {actual:e63}");
+                }
+            }
+        }
+
+        private static BigInteger SumTaylor(BigInteger term, BigInteger square, int order) {
+            BigInteger sum = BigInteger.Zero;
+            while (!term.IsZero) {
+                sum += term;
+                term = -term * square / (reference_scale_squared * order * (order + 1));
+                order += 2;
+            }
+
+            return sum;
+        }
+
+        private static BigInteger BinaryUnits(double x) {
+            ulong bits = BitConverter.DoubleToUInt64Bits(x);
+            int exponent = (int)((bits >> 52) & 0x7FFuL);
+            BigInteger significand = bits & ((1uL << 52) - 1);
+            if (exponent > 0) {
+                significand = (significand + (1uL << 52)) << (exponent - 1);
+            }
+
+            return (bits >> 63) == 0 ? significand : -significand;
         }
 
         private static void AssertRelative(qdouble expected, qdouble actual) {

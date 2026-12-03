@@ -99,8 +99,8 @@ namespace DoubleDouble {
 
         public static qdouble Exp2(qdouble x) => Pow2(x);
         public static qdouble Exp10(qdouble x) => Pow10(x);
-        public static qdouble ExpM1(qdouble x) => ILogB(x) < -2 ? SmallExponentialMinusOne(x, LbE) : Exp(x) - 1d;
-        public static qdouble Exp2M1(qdouble x) => ILogB(x) < -2 ? SmallExponentialMinusOne(x, One) : Pow2(x) - 1d;
+        public static qdouble ExpM1(qdouble x) => Expm1(x);
+        public static qdouble Exp2M1(qdouble x) => Pow2m1(x);
         public static qdouble Exp10M1(qdouble x) => ILogB(x) < -2 ? SmallExponentialMinusOne(x, Lb10) : Pow10(x) - 1d;
 
         public static qdouble LogP1(qdouble x) => Log1p(x);

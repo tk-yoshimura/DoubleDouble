@@ -11,6 +11,60 @@ namespace DoubleDouble {
         private const int pow10_min = -324, pow10_max = 309;
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const int exp_min = -746, exp_max = 710;
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+        private const int pow_integer_limit = 1024;
+
+        public static qdouble Pow(qdouble x, long n) => Pow(x, (qdouble)(ddouble)n);
+
+        public static qdouble Pow(qdouble x, qdouble y) {
+            if (IsNaN(x) || IsNaN(y)) {
+                return NaN;
+            }
+            if (IsZero(y) || x == 1d) {
+                return One;
+            }
+            if (y == 1d) {
+                return x;
+            }
+
+            qdouble magnitude = Abs(x);
+            if (IsInfinity(y)) {
+                if (magnitude == 1d) {
+                    return One;
+                }
+
+                return (magnitude > 1d) == IsPositive(y) ? PositiveInfinity : Zero;
+            }
+
+            bool negative_base = IsNegative(x);
+            bool negative = negative_base && IsOddInteger(y);
+            if (IsZero(x) || IsInfinity(x)) {
+                qdouble extreme = IsInfinity(x) == IsPositive(y) ? PositiveInfinity : Zero;
+                return negative ? -extreme : extreme;
+            }
+            if (negative_base && !negative && !IsInteger(y)) {
+                return NaN;
+            }
+            if (magnitude == 1d) {
+                return negative ? MinusOne : One;
+            }
+
+            qdouble result = PowMagnitude(magnitude, y);
+            return negative ? -result : result;
+        }
+
+        public static qdouble Pow1p(qdouble x, qdouble y) {
+            if (x >= -log1p_radius && x <= log1p_radius && IsFinite(y) && y != 1d) {
+                return Exp(y * Log1pPade(x));
+            }
+
+            qdouble base_value = 1d + x;
+            // A finite x can round 1 + x to infinity at the top of the range.
+            if (IsPositiveInfinity(base_value) && IsFinite(x) && y != 1d) {
+                return Pow(x, y);
+            }
+            return Pow(base_value, y);
+        }
 
         public static qdouble Pow2(qdouble x) {
             if (ddouble.IsNaN(x.hi)) {
@@ -47,6 +101,9 @@ namespace DoubleDouble {
             return ScalePositiveResult(y, exponent);
         }
 
+        public static qdouble Pow2m1(qdouble x) =>
+            ILogB(x) < -2 ? SmallExponentialMinusOne(x, One) : Pow2(x) - 1d;
+
         public static qdouble Pow10(qdouble x) {
             if (ddouble.IsNaN(x.hi)) {
                 return ddouble.NaN;
@@ -75,6 +132,9 @@ namespace DoubleDouble {
             return PowWithIntegerTable(x, LbE, ExpConsts.Table);
         }
 
+        public static qdouble Expm1(qdouble x) =>
+            ILogB(x) < -2 ? SmallExponentialMinusOne(x, LbE) : Exp(x) - 1d;
+
         private static qdouble PowWithIntegerTable(qdouble x, qdouble log2_base, (int exponent, qdouble fraction)[] table) {
             int integer = (int)x.hi.Hi;
             qdouble fractional_power = Pow2((x - (double)integer) * log2_base);
@@ -89,6 +149,14 @@ namespace DoubleDouble {
 
         private static qdouble ScalePositiveResult(qdouble value, int exponent) {
             int result_exponent = exponent + ILogB(value);
+            // A leading word at 2^1024 can still have a negative residual.
+            if (result_exponent > 1024) {
+                return PositiveInfinity;
+            }
+            if (result_exponent < pow2_min) {
+                return Zero;
+            }
+
             if (result_exponent >= NormalMinExponent && result_exponent < 1023) {
                 return Ldexp(value, exponent);
             }
@@ -138,6 +206,53 @@ namespace DoubleDouble {
             }
 
             return table;
+        }
+
+        private static qdouble PowMagnitude(qdouble x, qdouble y) {
+            if (Abs(y) > (double)pow_integer_limit) {
+                qdouble offset = x - 1d;
+                if (ILogB(offset) < -256) {
+                    // log(1 + offset) = offset to quad-double precision here.
+                    // Multiplying first also preserves offsets in the binary64 subnormal range.
+                    return Exp(y * offset);
+                }
+
+                return Pow2(y * Log2(x));
+            }
+
+            // Round the leading component so the fractional power stays normal.
+            int integer = (int)double.Round(y.hi.Hi);
+            qdouble remainder = y - (double)integer;
+            qdouble correction = IsZero(remainder) ? One : Pow2(remainder * Log2(x));
+            if (integer == 0) {
+                return correction;
+            }
+
+            (int exponent, qdouble fraction) = IntegerPowerParts(x, int.Abs(integer));
+            return integer > 0 ? ScalePositiveResult(fraction * correction, exponent)
+                               : ScalePositiveResult(correction / fraction, -exponent);
+        }
+
+        private static (int exponent, qdouble fraction) IntegerPowerParts(qdouble x, long degree) {
+            int exponent = 0;
+            qdouble fraction = 1d;
+            (int factor_exponent, qdouble factor) = Frexp(x);
+
+            // Keep each power normalized even when the unscaled power is subnormal or overflows.
+            while (true) {
+                if ((degree & 1) != 0) {
+                    (int shift, fraction) = Frexp(fraction * factor);
+                    exponent += factor_exponent + shift;
+                }
+
+                degree >>= 1;
+                if (degree == 0) {
+                    return (exponent, fraction);
+                }
+
+                (int factor_shift, factor) = Frexp(factor * factor);
+                factor_exponent = 2 * factor_exponent + factor_shift;
+            }
         }
 
         private static class Pow2Consts {
