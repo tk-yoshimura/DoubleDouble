@@ -40,7 +40,7 @@ namespace DoubleDouble {
                     $"Specifying more than the significant digits (={DecimalDigits}) of qdouble is invalid.");
             }
 
-            BigInteger units = BinaryUnits(hi.Hi) + BinaryUnits(hi.Lo) + BinaryUnits(lo.Hi) + BinaryUnits(lo.Lo);
+            BigInteger units = BinaryUnits();
             string sign = ddouble.IsNegative(hi) ? "-" : "";
             if (units.IsZero) {
                 return exponent_marker is char marker
@@ -98,6 +98,10 @@ namespace DoubleDouble {
             }
 
             return (exponent, significand);
+        }
+
+        private BigInteger BinaryUnits() {
+            return BinaryUnits(hi.Hi) + BinaryUnits(hi.Lo) + BinaryUnits(lo.Hi) + BinaryUnits(lo.Lo);
         }
 
         private static BigInteger BinaryUnits(double value) {
