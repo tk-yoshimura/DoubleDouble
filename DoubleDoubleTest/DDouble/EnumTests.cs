@@ -48,7 +48,15 @@ namespace DoubleDoubleTest.DDouble {
 
             ddouble sum_kahan = xs.Sum(), err_kahan = ddouble.Abs(1 - sum_kahan);
 
-            Assert.IsTrue(err_kahan < sum_raw);
+            Assert.IsTrue(err_kahan < err_raw);
+        }
+
+        [TestMethod]
+        public void KahanSumCancellationTest() {
+            double half_ulp = double.ScaleB(1d, -53);
+            ddouble[] xs = new ddouble[] { 2d, -ddouble.One - half_ulp, half_ulp - 1d };
+
+            Assert.AreEqual(ddouble.Zero, xs.Sum());
         }
     }
 }
