@@ -1,5 +1,14 @@
+using System.Numerics;
+
 namespace DoubleDouble {
     public sealed partial class qdouble {
+        public static qdouble operator +(qdouble value) => value;
+        public static qdouble operator -(qdouble value) => value.Negate();
+        public static qdouble operator ++(qdouble value) => value + 1d;
+        public static qdouble operator --(qdouble value) => value - 1d;
+        public static qdouble operator checked ++(qdouble value) => AddUnitChecked(value, 1);
+        public static qdouble operator checked --(qdouble value) => AddUnitChecked(value, -1);
+
         public static qdouble operator +(qdouble a, double b) => a + (ddouble)b;
         public static qdouble operator +(double a, qdouble b) => (ddouble)a + b;
 
@@ -111,6 +120,27 @@ namespace DoubleDouble {
 
         public static qdouble operator /(qdouble a, qdouble b) {
             return new qdouble(Divide((a.hi, a.lo), (b.hi, b.lo)));
+        }
+
+        public static qdouble operator %(qdouble a, qdouble b) {
+            if (!IsFinite(a) || IsNaN(b) || IsZero(b)) {
+                return NaN;
+            }
+            if (IsInfinity(b) || IsZero(a)) {
+                return a;
+            }
+
+            BigInteger remainder = a.BinaryUnits() % b.BinaryUnits();
+            return FromRational(BigInteger.Abs(remainder), binary_denominator, IsNegative(a));
+        }
+
+        private static qdouble AddUnitChecked(qdouble value, int unit) {
+            qdouble result = value + (double)unit;
+            if (!IsFinite(result) || result.BinaryUnits() != value.BinaryUnits() + unit * binary_denominator) {
+                throw new ArithmeticException();
+            }
+
+            return result;
         }
 
         private static (ddouble hi, ddouble lo) Add(ddouble a, ddouble b, ddouble lower) {

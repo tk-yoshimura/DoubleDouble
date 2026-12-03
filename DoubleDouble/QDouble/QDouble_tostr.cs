@@ -1,11 +1,14 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 
 namespace DoubleDouble {
     public sealed partial class qdouble : IFormattable {
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         public const int DecimalDigits = 63;
 
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private static readonly BigInteger binary_denominator = BigInteger.One << binary_unit_exponent;
 
         public override string ToString() {

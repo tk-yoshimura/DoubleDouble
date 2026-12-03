@@ -72,6 +72,21 @@ namespace DoubleDouble {
             return n < 0 ? 1d / y : y;
         }
 
+        public static qdouble Hypot(qdouble x, qdouble y) {
+            if (IsInfinity(x) || IsInfinity(y)) {
+                return PositiveInfinity;
+            }
+            if (IsNaN(x) || IsNaN(y)) {
+                return NaN;
+            }
+            if (IsZero(x) || IsZero(y)) {
+                return IsZero(x) ? Abs(y) : Abs(x);
+            }
+
+            (int scale, (x, y)) = AdjustScale(0, (x, y));
+            return ScalePositiveResult(Sqrt(x * x + y * y), -scale);
+        }
+
         private static qdouble PositiveRootN(qdouble x, long degree) {
             (int exponent, qdouble fraction) = Frexp(x);
             int scale = (int)(exponent / degree), remainder = (int)(exponent % degree);

@@ -39,7 +39,7 @@ namespace DoubleDouble {
                 y = coarse * fine * y;
             }
 
-            return ScaleExponential(y, exponent);
+            return ScalePositiveResult(y, exponent);
         }
 
         public static qdouble Pow10(qdouble x) {
@@ -77,15 +77,14 @@ namespace DoubleDouble {
 
             return integer switch {
                 0 => fractional_power,
-                > 0 => ScaleExponential(fraction * fractional_power, exponent),
-                _ => ScaleExponential(fractional_power / fraction, -exponent),
+                > 0 => ScalePositiveResult(fraction * fractional_power, exponent),
+                _ => ScalePositiveResult(fractional_power / fraction, -exponent),
             };
         }
 
-        private static qdouble ScaleExponential(qdouble value, int exponent) {
-            const int full_precision_min = -binary_unit_exponent + 4 * (FloatSplitter.MantissaBits + 1);
+        private static qdouble ScalePositiveResult(qdouble value, int exponent) {
             int result_exponent = exponent + ILogB(value);
-            if (result_exponent >= full_precision_min && result_exponent < 1023) {
+            if (result_exponent >= NormalMinExponent && result_exponent < 1023) {
                 return Ldexp(value, exponent);
             }
 
@@ -94,6 +93,18 @@ namespace DoubleDouble {
         }
 
         private static qdouble Pow2Polynomial(qdouble x, int degree) {
+            return 1d + x * Pow2TaylorFactor(x, degree);
+        }
+
+        private static qdouble SmallExponentialMinusOne(qdouble x, qdouble log2_base) {
+            if (IsZero(x)) {
+                return x;
+            }
+
+            return x * (log2_base * Pow2TaylorFactor(x * log2_base, Pow2Consts.Coefficients.Length - 1));
+        }
+
+        private static qdouble Pow2TaylorFactor(qdouble x, int degree) {
             qdouble[] coefficients = Pow2Consts.Coefficients;
             qdouble y = coefficients[degree];
 
@@ -101,7 +112,7 @@ namespace DoubleDouble {
                 y = coefficients[i] + x * y;
             }
 
-            return 1d + x * y;
+            return y;
         }
 
         private static (int exponent, qdouble fraction)[] GenerateIntegerPowerTable(qdouble[] powers, int length) {

@@ -1,11 +1,15 @@
+using System.Diagnostics;
 using System.Numerics;
 
 namespace DoubleDouble {
     /// <summary>Represents a quad-double value as the sum of two double-double components.</summary>
+    [DebuggerDisplay("{ToString(),nq}")]
     public sealed partial class qdouble {
         // Every finite double component is an integer multiple of 2^-1074.
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const int binary_unit_exponent = 1074;
 
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private readonly ddouble hi, lo;
 
         public qdouble(ddouble hi, ddouble lo) {
@@ -38,8 +42,10 @@ namespace DoubleDouble {
             (hi, lo) = parts;
         }
 
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         public ddouble Hi => hi;
 
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         public ddouble Lo => lo;
 
         public static implicit operator qdouble(double value) {
@@ -140,11 +146,7 @@ namespace DoubleDouble {
                 }
 
                 BigInteger divisor = denominator << shift;
-                BigInteger significand = BigInteger.DivRem(magnitude, divisor, out BigInteger remainder);
-                BigInteger twice_remainder = remainder << 1;
-                if (twice_remainder > divisor || (twice_remainder == divisor && !significand.IsEven)) {
-                    significand++;
-                }
+                BigInteger significand = RoundMagnitude(magnitude, divisor);
                 if (numerator.Sign < 0) {
                     significand = -significand;
                 }
