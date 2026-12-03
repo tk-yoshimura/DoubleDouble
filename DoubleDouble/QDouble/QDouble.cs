@@ -1,6 +1,11 @@
+using System.Numerics;
+
 namespace DoubleDouble {
     /// <summary>Represents a quad-double value as the sum of two double-double components.</summary>
     public sealed partial class qdouble {
+        // Every finite double component is an integer multiple of 2^-1074.
+        private const int binary_unit_exponent = 1074;
+
         private readonly ddouble hi, lo;
 
         public qdouble(ddouble hi, ddouble lo) {
@@ -92,6 +97,54 @@ namespace DoubleDouble {
                 double.ScaleB((double)m3, checked(exp - 3 * lower_bits)));
 
             return bits.sign >= 0 ? new qdouble(hi, lo) : new qdouble(-hi, -lo);
+        }
+
+        private static qdouble FromRational(BigInteger numerator, BigInteger denominator, bool negative = false, int exponent = 0) {
+            int scale = exponent + binary_unit_exponent;
+            if (scale >= 0) {
+                numerator <<= scale;
+            }
+            else {
+                denominator <<= -scale;
+            }
+
+            double high = TakeComponent();
+            if (!double.IsFinite(high) || high == 0d) {
+                return negative ? -high : high;
+            }
+
+            double high_error = TakeComponent();
+            double low = TakeComponent(), low_error = TakeComponent();
+            ddouble upper = new ddouble(high, high_error), lower = new ddouble(low, low_error);
+            if (ddouble.IsInfinity(upper) && !ddouble.IsZero(lower)) {
+                // The lower pair can keep the sum below the overflow midpoint.
+                upper = new ddouble((high, high_error));
+            }
+
+            return negative ? new qdouble(-upper, -lower) : new qdouble(upper, lower);
+
+            double TakeComponent() {
+                BigInteger magnitude = BigInteger.Abs(numerator);
+                int exponent_estimate = (int)(magnitude.GetBitLength() - denominator.GetBitLength());
+                int shift = int.Max(0, exponent_estimate - FloatSplitter.MantissaBits);
+                // The bit-length difference can overestimate the quotient exponent by one.
+                if (shift > 0 && magnitude < (denominator << exponent_estimate)) {
+                    shift--;
+                }
+
+                BigInteger divisor = denominator << shift;
+                BigInteger significand = BigInteger.DivRem(magnitude, divisor, out BigInteger remainder);
+                BigInteger twice_remainder = remainder << 1;
+                if (twice_remainder > divisor || (twice_remainder == divisor && !significand.IsEven)) {
+                    significand++;
+                }
+                if (numerator.Sign < 0) {
+                    significand = -significand;
+                }
+
+                numerator -= significand * divisor;
+                return double.ScaleB((double)significand, shift - binary_unit_exponent);
+            }
         }
     }
 }
