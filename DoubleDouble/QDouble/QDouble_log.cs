@@ -1,7 +1,12 @@
+using System.Diagnostics;
+
 namespace DoubleDouble {
     public sealed partial class qdouble {
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const int log_table_level = 11;
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const int log_table_size = 1 << log_table_level;
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const double log1p_radius = 0.0625d;
 
         public static qdouble Log2(qdouble x) {

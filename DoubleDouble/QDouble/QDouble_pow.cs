@@ -1,10 +1,15 @@
-﻿using System.Numerics;
+﻿using System.Diagnostics;
+using System.Numerics;
 
 namespace DoubleDouble {
     public sealed partial class qdouble {
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const int pow2_level = 10, pow2_table_size = 1 << pow2_level;
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const int pow2_min = -binary_unit_exponent - 1;
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const int pow10_min = -324, pow10_max = 309;
+        [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const int exp_min = -746, exp_max = 710;
 
         public static qdouble Pow2(qdouble x) {
