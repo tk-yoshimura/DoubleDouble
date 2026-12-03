@@ -87,19 +87,26 @@ namespace DoubleDouble {
                 return 0d;
             }
 
-            (UInt64 m0, UInt64 m1, UInt64 m2, UInt64 m3) = IntegerSplitter.Split(bits.b0, bits.b1, bits.b2, bits.b3);
-            const int lower_bits = IntegerSplitter.MantissaBits + 1;
-            int exp = checked(bits.exponent - (IntegerSplitter.MantissaBits - 1));
+            const int word_bits = IntegerSplitter.UInt64Bits;
+            if (bits.b0 < (1uL << (word_bits - 1))) {
+                throw new ArgumentException("Illegal mantissa.");
+            }
 
-            ddouble hi = new ddouble(double.ScaleB((double)m0, exp), double.ScaleB((double)m1, checked(exp - lower_bits)));
-            ddouble lo = new ddouble(
-                double.ScaleB((double)m2, checked(exp - 2 * lower_bits)),
-                double.ScaleB((double)m3, checked(exp - 3 * lower_bits)));
+            bool negative = bits.sign < 0;
+            if (bits.exponent > 1023) {
+                return negative ? double.NegativeInfinity : double.PositiveInfinity;
+            }
+            if (bits.exponent < -binary_unit_exponent - 1) {
+                return negative ? -0d : 0d;
+            }
 
-            return bits.sign >= 0 ? new qdouble(hi, lo) : new qdouble(-hi, -lo);
+            BigInteger mantissa = ((BigInteger)bits.b0 << (3 * word_bits)) | ((BigInteger)bits.b1 << (2 * word_bits))
+                                | ((BigInteger)bits.b2 << word_bits) | bits.b3;
+
+            return FromRational(mantissa, BigInteger.One, negative, bits.exponent - (4 * word_bits - 1));
         }
 
-        private static qdouble FromRational(BigInteger numerator, BigInteger denominator, bool negative = false, int exponent = 0) {
+        private static qdouble FromRational(BigInteger numerator, BigInteger denominator, bool negative, int exponent = 0) {
             int scale = exponent + binary_unit_exponent;
             if (scale >= 0) {
                 numerator <<= scale;
