@@ -1,7 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
-using NativeUInt128 = System.UInt128;
 
 namespace DoubleDouble {
     internal readonly partial struct UInt128 {
@@ -53,6 +53,9 @@ namespace DoubleDouble {
                 // In the original 9-digit grouping, LF occupies the last slot while
                 // the final group is still added with a radix of 10^9.
                 const int legacyWidth = 9;
+                if (digits.Length > MaxValueDigits) {
+                    return false;
+                }
                 if (digits.Length <= legacyWidth) {
                     return TryParseDecimal(digits[..^1], out result);
                 }
@@ -73,24 +76,45 @@ namespace DoubleDouble {
                 result = value;
                 return true;
             }
-            if (digits.Length <= 2 * chunkWidth) {
-                int split = digits.Length - chunkWidth;
-                if (!UInt64.TryParse(digits[..split], NumberStyles.None, CultureInfo.InvariantCulture, out UInt64 upper) ||
-                    !UInt64.TryParse(digits[split..], NumberStyles.None, CultureInfo.InvariantCulture, out UInt64 lower)) {
-                    return false;
-                }
-
-                NativeUInt128 value = (NativeUInt128)upper * UIntUtil.UInt64MaxDecimal + lower;
-                result = new UInt128((UInt64)(value >> UIntUtil.UInt64Bits), unchecked((UInt64)value));
-                return true;
+            if (digits.Length > 2 * chunkWidth) {
+                return TryParseFullWidth(digits, out result);
             }
 
-            if (!NativeUInt128.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out NativeUInt128 full)) {
+            if (!TryReadDecimalChunks(digits, out UInt64 upper, out UInt64 lower)) {
                 return false;
             }
 
-            result = new UInt128((UInt64)(full >> UIntUtil.UInt64Bits), unchecked((UInt64)full));
+            result = JoinDecimalChunks(upper, lower);
             return true;
+        }
+
+        private static bool TryParseFullWidth(ReadOnlySpan<char> digits, out UInt128 result) {
+            result = Zero;
+            if (digits.Length != MaxValueDigits || digits[0] is < '0' or > '3' ||
+                digits.SequenceCompareTo("340282366920938463463374607431768211455") > 0 ||
+                !TryReadDecimalChunks(digits[1..], out UInt64 upper, out UInt64 lower)) {
+                return false;
+            }
+
+            UInt128 prefix = JoinDecimalChunks((UInt64)(digits[0] - '0'), upper);
+            UInt128 suffix = JoinDecimalChunks(prefix.lo, lower);
+            result = new UInt128(prefix.hi * UIntUtil.UInt64MaxDecimal + suffix.hi, suffix.lo);
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool TryReadDecimalChunks(ReadOnlySpan<char> digits, out UInt64 upper, out UInt64 lower) {
+            int split = digits.Length - UIntUtil.UInt64MaxDecimalDigits;
+            lower = 0;
+            return UInt64.TryParse(digits[..split], NumberStyles.None, CultureInfo.InvariantCulture, out upper) &&
+                UInt64.TryParse(digits[split..], NumberStyles.None, CultureInfo.InvariantCulture, out lower);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static UInt128 JoinDecimalChunks(UInt64 upper, UInt64 lower) {
+            UInt64 hi = Math.BigMul(upper, UIntUtil.UInt64MaxDecimal, out UInt64 lo);
+            hi += AddToLimb(ref lo, lower);
+            return new UInt128(hi, lo);
         }
 
         [GeneratedRegex(@"^\d+$")]

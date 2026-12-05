@@ -366,42 +366,24 @@ namespace DoubleDouble {
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static (UInt128 hi, UInt128 lo) ExpandMul(UInt128 a, UInt128 b) {
-            unchecked {
-                (UInt64 v00_hi, UInt32 e0) = UIntUtil.Unpack((UInt64)a.e0 * b.e0);
+            UInt64 limb1 = Math.BigMul(a.lo, b.lo, out UInt64 limb0);
+            UInt64 limb2 = Math.BigMul(a.lo, b.hi, out UInt64 cross0);
+            UInt64 cross_hi = Math.BigMul(a.hi, b.lo, out UInt64 cross1);
+            UInt64 limb3 = Math.BigMul(a.hi, b.hi, out UInt64 high_product_lo);
 
-                (UInt64 v01_hi, UInt64 v01_lo) = UIntUtil.Unpack((UInt64)a.e0 * b.e1);
-                (UInt64 v10_hi, UInt64 v10_lo) = UIntUtil.Unpack((UInt64)a.e1 * b.e0);
+            // Each middle limb sums multiple limbs, so its carry can exceed one.
+            UInt64 carry1 = AddToLimb(ref limb1, cross0) + AddToLimb(ref limb1, cross1);
+            UInt64 carry2 = AddToLimb(ref limb2, cross_hi) + AddToLimb(ref limb2, high_product_lo) + AddToLimb(ref limb2, carry1);
 
-                (UInt64 v02_hi, UInt64 v02_lo) = UIntUtil.Unpack((UInt64)a.e0 * b.e2);
-                (UInt64 v11_hi, UInt64 v11_lo) = UIntUtil.Unpack((UInt64)a.e1 * b.e1);
-                (UInt64 v20_hi, UInt64 v20_lo) = UIntUtil.Unpack((UInt64)a.e2 * b.e0);
+            return (new UInt128(limb3 + carry2, limb2), new UInt128(limb1, limb0));
+        }
 
-                (UInt64 v03_hi, UInt64 v03_lo) = UIntUtil.Unpack((UInt64)a.e0 * b.e3);
-                (UInt64 v12_hi, UInt64 v12_lo) = UIntUtil.Unpack((UInt64)a.e1 * b.e2);
-                (UInt64 v21_hi, UInt64 v21_lo) = UIntUtil.Unpack((UInt64)a.e2 * b.e1);
-                (UInt64 v30_hi, UInt64 v30_lo) = UIntUtil.Unpack((UInt64)a.e3 * b.e0);
-
-                (UInt64 v13_hi, UInt64 v13_lo) = UIntUtil.Unpack((UInt64)a.e1 * b.e3);
-                (UInt64 v22_hi, UInt64 v22_lo) = UIntUtil.Unpack((UInt64)a.e2 * b.e2);
-                (UInt64 v31_hi, UInt64 v31_lo) = UIntUtil.Unpack((UInt64)a.e3 * b.e1);
-
-                (UInt64 v23_hi, UInt64 v23_lo) = UIntUtil.Unpack((UInt64)a.e2 * b.e3);
-                (UInt64 v32_hi, UInt64 v32_lo) = UIntUtil.Unpack((UInt64)a.e3 * b.e2);
-
-                (UInt64 v33_hi, UInt64 v33_lo) = UIntUtil.Unpack((UInt64)a.e3 * b.e3);
-
-                (UInt32 carry1, UInt32 e1) = UIntUtil.Unpack(v00_hi + v01_lo + v10_lo);
-                (UInt32 carry2, UInt32 e2) = UIntUtil.Unpack(v01_hi + v10_hi + v02_lo + v11_lo + v20_lo + carry1);
-                (UInt32 carry3, UInt32 e3) = UIntUtil.Unpack(v02_hi + v11_hi + v20_hi + v03_lo + v12_lo + v21_lo + v30_lo + carry2);
-                (UInt32 carry4, UInt32 e4) = UIntUtil.Unpack(v03_hi + v12_hi + v21_hi + v30_hi + v13_lo + v22_lo + v31_lo + carry3);
-                (UInt32 carry5, UInt32 e5) = UIntUtil.Unpack(v13_hi + v22_hi + v31_hi + v23_lo + v32_lo + carry4);
-                (UInt32 carry6, UInt32 e6) = UIntUtil.Unpack(v23_hi + v32_hi + v33_lo + carry5);
-                (UInt32 _, UInt32 e7) = UIntUtil.Unpack(v33_hi + carry6);
-
-                UInt128 hi = new(e7, e6, e5, e4), lo = new(e3, e2, e1, e0);
-
-                return (hi, lo);
-            }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static UInt64 AddToLimb(ref UInt64 limb, UInt64 addend) {
+            UInt64 sum = unchecked(limb + addend);
+            UInt64 carry = sum < limb ? 1ul : 0ul;
+            limb = sum;
+            return carry;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

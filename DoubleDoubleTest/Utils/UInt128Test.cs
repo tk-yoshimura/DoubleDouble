@@ -175,6 +175,27 @@ namespace DoubleDoubleTest.Utils {
         }
 
         [TestMethod]
+        public void DecimalChunkBoundaryTest() {
+            BigInteger[] boundaries = [
+                BigInteger.Pow(10, 18), BigInteger.One << 64, BigInteger.Pow(10, 19),
+                BigInteger.One << 112, BigInteger.Pow(10, 36), BigInteger.Pow(10, 38),
+            ];
+            Span<char> text = stackalloc char[UInt128.MaxValueDigits];
+
+            foreach (BigInteger boundary in boundaries) {
+                for (int offset = -1; offset <= 1; offset++) {
+                    string expected = (boundary + offset).ToString();
+                    UInt128 value = UInt128.Parse(expected);
+                    Assert.AreEqual(boundary + offset, (BigInteger)value);
+                    Assert.AreEqual(expected, value.ToString());
+                    Assert.AreEqual(expected.Length, value.WriteDecimalDigits(text[..expected.Length]));
+                    Assert.IsTrue(text[..expected.Length].SequenceEqual(expected));
+                    Assert.AreEqual(0, value.WriteDecimalDigits(text[..(expected.Length - 1)]));
+                }
+            }
+        }
+
+        [TestMethod]
         public void ParseTest() {
             UInt128 v0 = "0";
             UInt128 v1 = "1";

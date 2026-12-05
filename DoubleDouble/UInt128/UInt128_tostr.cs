@@ -1,15 +1,61 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using NativeUInt128 = System.UInt128;
+using System.Runtime.CompilerServices;
 
 namespace DoubleDouble {
     internal readonly partial struct UInt128 : IFormattable {
 
-        public override string ToString() => hi == 0 ? lo.ToString() : new NativeUInt128(hi, lo).ToString();
+        private const int DecimalChunkWidth = 18;
+        private const UInt64 DecimalChunkRadix = 1000000000000000000ul;
+        private const int DecimalBlockBits = 56;
+
+        public override string ToString() {
+            if (hi == 0) {
+                return lo.ToString();
+            }
+
+            Span<char> text = stackalloc char[MaxValueDigits];
+            return new string(text[..WriteDecimalDigits(text)]);
+        }
 
         internal int WriteDecimalDigits(Span<char> destination) {
-            new NativeUInt128(hi, lo).TryFormat(destination, out int written);
-            return written;
+            if (hi == 0) {
+                return lo.TryFormat(destination, out int written) ? written : 0;
+            }
+
+            // Consume the 128 bits as a 16-bit block followed by two 56-bit blocks.
+            const UInt64 blockMask = (1ul << DecimalBlockBits) - 1;
+            UInt64 upper = hi >> (2 * DecimalBlockBits - UIntUtil.UInt64Bits);
+            UInt64 middle = ((hi << (UIntUtil.UInt64Bits - DecimalBlockBits)) | (lo >> DecimalBlockBits)) & blockMask;
+            UInt64 carry = SplitDecimalBlock(upper, middle, out UInt64 remainder);
+            UInt64 next = SplitDecimalBlock(remainder, lo & blockMask, out UInt64 low);
+            UInt64 top = SplitDecimalBlock(carry, next, out UInt64 mid);
+
+            int tailLength = top == 0 ? DecimalChunkWidth : 2 * DecimalChunkWidth;
+            if (destination.Length <= tailLength ||
+                !(top == 0 ? mid : top).TryFormat(destination[..^tailLength], out int offset)) {
+                return 0;
+            }
+
+            if (top != 0) {
+                mid.TryFormat(destination.Slice(offset, DecimalChunkWidth), out _, "D18");
+                offset += DecimalChunkWidth;
+            }
+            low.TryFormat(destination.Slice(offset, DecimalChunkWidth), out _, "D18");
+            return offset + DecimalChunkWidth;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static UInt64 SplitDecimalBlock(UInt64 upper, UInt64 lower, out UInt64 remainder) {
+            const UInt64 reciprocal = 1329227995784915872ul; // floor(2^(64 + 56) / 10^18)
+            UInt64 quotient = Math.BigMul(upper, reciprocal, out _);
+            // The estimate can be one too small. The residual fits in 64 bits even when the dividend does not.
+            remainder = unchecked(((upper << DecimalBlockBits) | lower) - quotient * DecimalChunkRadix);
+            if (remainder >= DecimalChunkRadix) {
+                quotient++;
+                remainder -= DecimalChunkRadix;
+            }
+            return quotient;
         }
 
         public string ToString([AllowNull] string format, [AllowNull] IFormatProvider formatProvider) {
