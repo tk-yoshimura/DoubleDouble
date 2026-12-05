@@ -87,7 +87,7 @@ namespace DoubleDouble {
         public static UInt128 MaxDigit { get; } = new(0x4B3B4CA8u, 0x5A86C47Au, 0x098A2240u, 0x00000000u);
 
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-        public static int MaxValueDigits { get; } = MaxValue.ToString().Length;
+        public const int MaxValueDigits = Bits * 30103 / 100000 + 1;
 
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         public bool IsZero => (lo | hi) == 0u;

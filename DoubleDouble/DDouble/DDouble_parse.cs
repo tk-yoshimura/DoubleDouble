@@ -7,80 +7,99 @@ namespace DoubleDouble {
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private static readonly Regex parse_regex = ParserRegex();
 
+        private enum ParseStatus { InvalidText, InvalidMantissa, InvalidExponent, Success }
+
         public static implicit operator ddouble(string num) {
             return Parse(num);
         }
 
-        public static ddouble Parse(string s) {
+        public static ddouble Parse(string s) => ParseText(s.AsSpan(0, s.Length));
+
+        public static bool TryParse(string s, out ddouble result) =>
+            TryParseText(s.AsSpan(0, s.Length), out result) == ParseStatus.Success;
+
+        private static ddouble ParseText(ReadOnlySpan<char> s) {
+            return TryParseText(s, out ddouble result) switch {
+                ParseStatus.Success => result,
+                ParseStatus.InvalidMantissa => throw new FormatException(),
+                ParseStatus.InvalidExponent => throw new FormatException(nameof(s)),
+                _ => throw new FormatException($"Invalid numeric string. : {s.ToString()}"),
+            };
+        }
+
+        private static ParseStatus TryParseText(ReadOnlySpan<char> s, out ddouble result) {
             const int truncate_digits = 33;
+            result = Zero;
 
-            if (string.IsNullOrEmpty(s) || !parse_regex.IsMatch(s)) {
-                return FromIrregularString(s);
+            if (s.IsEmpty) {
+                return TryParseIrregular(s, out result);
             }
 
-            int sign = 1;
+            int sign = s[0] == '-' ? -1 : 1;
+            ReadOnlySpan<char> unsigned = s[0] is '+' or '-' ? s[1..] : s;
+            int exponent_index = unsigned.IndexOfAny('e', 'E');
+            ReadOnlySpan<char> mantissa = exponent_index < 0 ? unsigned : unsigned[..exponent_index];
+            ReadOnlySpan<char> exponent = exponent_index < 0 ? [] : unsigned[(exponent_index + 1)..];
+            ReadOnlySpan<char> exponent_digits = !exponent.IsEmpty && exponent[0] is '+' or '-' ? exponent[1..] : exponent;
 
-            if (s[0] == '+' || s[0] == '-') {
-                if (s[0] == '-') {
-                    sign = -1;
-                }
+            int point_index = mantissa.IndexOf('.');
+            ReadOnlySpan<char> integer = point_index < 0 ? mantissa : mantissa[..point_index];
+            ReadOnlySpan<char> fraction = point_index < 0 ? [] : mantissa[(point_index + 1)..];
 
-                s = s[1..];
+            bool ascii = IsAsciiDigits(integer) && (point_index < 0 || IsAsciiDigits(fraction)) &&
+                (exponent_index < 0 || IsAsciiDigits(exponent_digits));
+            // Preserve the original grammar for Unicode decimal digits and the final newline.
+            if (!ascii && !parse_regex.IsMatch(s)) {
+                return TryParseIrregular(s, out result);
             }
 
-            int exponent_symbol_index = s.Length;
-
-            if (s.Contains('e')) {
-                exponent_symbol_index = s.IndexOf('e');
-            }
-            else if (s.Contains('E')) {
-                exponent_symbol_index = s.IndexOf('E');
+            integer = integer.TrimStart('0');
+            if (integer.IsEmpty && point_index < 0) {
+                result = sign > 0 ? Zero : MinusZero;
+                return ParseStatus.Success;
             }
 
-            string mantissa = s[..exponent_symbol_index].TrimStart('0');
-
-            if (string.IsNullOrEmpty(mantissa)) {
-                return sign == +1 ? Zero : MinusZero;
+            int point_position = integer.Length - 1, leading_zeros = 0;
+            if (integer.IsEmpty) {
+                int fraction_length = fraction.Length;
+                fraction = fraction.TrimStart('0');
+                leading_zeros = fraction_length - Math.Max(1, fraction.Length);
             }
 
-            int point_symbol_index = mantissa.Contains('.') ? (mantissa.IndexOf('.') - 1) : (mantissa.Length - 1);
+            integer = integer[..Math.Min(integer.Length, truncate_digits)];
+            fraction = fraction[..Math.Min(fraction.Length, truncate_digits - integer.Length)];
 
-            string dec = mantissa.Replace(".", string.Empty);
-            string dec_trim = dec.TrimStart('0');
-            if (dec_trim.Length == 0) {
-                dec_trim = "0";
+            scoped ReadOnlySpan<char> dec;
+            if (integer.IsEmpty) {
+                dec = fraction;
+            }
+            else if (fraction.IsEmpty) {
+                dec = integer;
+            }
+            else {
+                Span<char> buffer = stackalloc char[truncate_digits];
+                integer.CopyTo(buffer);
+                fraction.CopyTo(buffer[integer.Length..]);
+                dec = buffer[..(integer.Length + fraction.Length)];
             }
 
-            int leading_zeros = dec.Length - dec_trim.Length;
-            dec = dec_trim;
-
-            if (dec.Length > truncate_digits) {
-                dec = dec[..truncate_digits];
-            }
-            int digits = dec.Length - 1;
-
-            UInt128 mantissa_dec = UInt128.Parse(dec);
-
-            string exponent = (exponent_symbol_index + 1 < s.Length) ? s[(exponent_symbol_index + 1)..] : "0";
-            if (!int.TryParse(exponent, NumberStyles.Integer, CultureInfo.InvariantCulture, out int exponent_dec)) {
-                throw new FormatException(nameof(s));
+            int digits = Math.Max(0, dec.Length - 1);
+            UInt128 mantissa_dec = UInt128.Zero;
+            if (!dec.IsEmpty && !UInt128.TryParseDecimal(dec, out mantissa_dec)) {
+                return ParseStatus.InvalidMantissa;
             }
 
-            exponent_dec = checked(exponent_dec + point_symbol_index - leading_zeros);
+            int exponent_dec = 0;
+            if (exponent_index >= 0 && !int.TryParse(exponent, NumberStyles.Integer, CultureInfo.InvariantCulture, out exponent_dec)) {
+                return ParseStatus.InvalidExponent;
+            }
 
-            return FromStringCore(sign, exponent_dec, mantissa_dec, digits);
+            exponent_dec = checked(exponent_dec + point_position - leading_zeros);
+            result = FromStringCore(sign, exponent_dec, mantissa_dec, digits);
+            return ParseStatus.Success;
         }
 
-        public static bool TryParse(string s, out ddouble result) {
-            try {
-                result = (ddouble)s;
-                return true;
-            }
-            catch (FormatException) {
-                result = 0d;
-                return false;
-            }
-        }
+        private static bool IsAsciiDigits(ReadOnlySpan<char> s) => !s.IsEmpty && s.IndexOfAnyExceptInRange('0', '9') < 0;
 
         internal static ddouble FromStringCore(int sign, int exponent_dec, UInt128 mantissa_dec, int digits) {
             int p = checked(exponent_dec - digits);
@@ -100,18 +119,23 @@ namespace DoubleDouble {
             return TruncateMantissa(Ldexp(mantissa * exponent, p), keep_bits: 105);
         }
 
-        private static ddouble FromIrregularString(string str) {
-            if (str == double.NaN.ToString() || str.Equals("nan", StringComparison.CurrentCultureIgnoreCase)) {
-                return NaN;
+        private static ParseStatus TryParseIrregular(ReadOnlySpan<char> s, out ddouble result) {
+            NumberFormatInfo format = NumberFormatInfo.CurrentInfo;
+            if (s.SequenceEqual(format.NaNSymbol) || s.Equals("nan", StringComparison.CurrentCultureIgnoreCase)) {
+                result = NaN;
             }
-            if (str == double.PositiveInfinity.ToString() || str.Equals("inf", StringComparison.CurrentCultureIgnoreCase) || str.Equals("+inf", StringComparison.CurrentCultureIgnoreCase)) {
-                return PositiveInfinity;
+            else if (s.SequenceEqual(format.PositiveInfinitySymbol) || s.Equals("inf", StringComparison.CurrentCultureIgnoreCase) || s.Equals("+inf", StringComparison.CurrentCultureIgnoreCase)) {
+                result = PositiveInfinity;
             }
-            if (str == double.NegativeInfinity.ToString() || str.Equals("-inf", StringComparison.CurrentCultureIgnoreCase)) {
-                return NegativeInfinity;
+            else if (s.SequenceEqual(format.NegativeInfinitySymbol) || s.Equals("-inf", StringComparison.CurrentCultureIgnoreCase)) {
+                result = NegativeInfinity;
+            }
+            else {
+                result = Zero;
+                return ParseStatus.InvalidText;
             }
 
-            throw new FormatException($"Invalid numeric string. : {str}");
+            return ParseStatus.Success;
         }
 
         [GeneratedRegex(@"^[\+-]?\d+(\.\d+)?([eE][\+-]?\d+)?$")]

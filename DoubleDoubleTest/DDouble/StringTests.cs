@@ -339,6 +339,43 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void SpanConversionTest() {
+            (string input, string expected)[] cases = [
+                ("-0", "-0"),
+                ("0.00125", "0.00125"),
+                ("0.000125", "1.25e-4"),
+                ("10000000", "10000000"),
+                ("100000000", "1e8"),
+                ("-1.23456789012345678901234567890123456789E30", "-1.234567890123456789012345678901e30"),
+                ("1.25e2\n", "125"),
+                ("123456789\n", "1.023456789e9"),
+            ];
+
+            Span<char> buffer = stackalloc char[64];
+            foreach ((string input, string expected) in cases) {
+                string wrapped = "[" + input + "]";
+                ReadOnlySpan<char> text = wrapped.AsSpan(1, input.Length);
+                Assert.IsTrue(ddouble.TryParse(text, null, out ddouble value));
+                Assert.AreEqual(expected, ddouble.Parse(text, null).ToString());
+
+                Assert.IsTrue(value.TryFormat(buffer[..expected.Length], out int written, default, null));
+                Assert.AreEqual(expected, new string(buffer[..written]));
+
+                buffer.Fill('#');
+                Assert.IsFalse(value.TryFormat(buffer[..(expected.Length - 1)], out written, default, null));
+                Assert.AreEqual(0, written);
+                Assert.AreEqual('#', buffer[0]);
+            }
+
+            Assert.IsTrue(((ddouble)(-0d)).TryFormat(buffer, out int zeroWritten, " E3 ", null));
+            Assert.AreEqual("-0.000E0", new string(buffer[..zeroWritten]));
+            Assert.IsFalse(ddouble.TryParse("0.0e2147483648".AsSpan(), null, out _));
+            Assert.IsTrue(ddouble.TryParse("-0e2147483648".AsSpan(), null, out ddouble zero));
+            Assert.IsTrue(ddouble.IsNegative(zero));
+            Assert.IsFalse(ddouble.TryParse("1.2\0".AsSpan(), null, out _));
+        }
+
+        [TestMethod]
         public void ParseLimitTest() {
             string p9 = "0.9";
 

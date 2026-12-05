@@ -8,88 +8,119 @@ namespace DoubleDouble {
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         public const int DecimalDigits = 31;
 
-        public override string ToString() {
+        public override string ToString() => ToString(null, null);
+
+        public string ToString([AllowNull] string format, [AllowNull] IFormatProvider formatProvider) {
+            int digits = GetFormatDigits(format.AsSpan(), out char exponent_symbol);
             if (!IsFinite(this)) {
-                if (IsNaN(this)) {
-                    return double.NaN.ToString();
-                }
-                return IsPositive(this) ? double.PositiveInfinity.ToString() : double.NegativeInfinity.ToString();
+                return Hi.ToString();
             }
-
-            (int sign, int exponent_dec, UInt128 mantissa_dec) = ToStringCore(DecimalDigits - 1);
-
-            if (mantissa_dec.IsZero) {
+            if (exponent_symbol == '\0' && IsZero(this)) {
                 return IsPositive(this) ? "0" : "-0";
             }
 
-            string num = mantissa_dec.ToString().TrimEnd('0');
-
-            if (exponent_dec >= 8 || exponent_dec <= -4 || exponent_dec == 0) {
-                if (num.Length >= 2) {
-                    num = num.Insert(1, ".");
-                }
-
-                if (exponent_dec != 0) {
-                    return $"{(IsPositive(this) ? "" : "-")}{num}e{exponent_dec}";
-                }
-                else {
-                    return $"{(IsPositive(this) ? "" : "-")}{num}";
-                }
-            }
-            else if (exponent_dec < 0) {
-                num = new string('0', checked((int)-exponent_dec)) + num;
-                num = num.Insert(1, ".");
-
-                return $"{(IsPositive(this) ? "" : "-")}{num}";
-            }
-            else {
-                if (num.Length < checked((int)exponent_dec + 1)) {
-                    num += new string('0', checked((int)exponent_dec - num.Length + 1));
-                }
-                else if (num.Length > checked((int)exponent_dec + 1)) {
-                    num = num.Insert(checked((int)exponent_dec + 1), ".");
-                }
-
-                return $"{(IsPositive(this) ? "" : "-")}{num}";
-            }
-        }
-
-        public string ToString([AllowNull] string format, [AllowNull] IFormatProvider formatProvider) {
-            if (string.IsNullOrWhiteSpace(format)) {
-                return ToString();
+            Span<char> text = stackalloc char[DecimalDigits + 8];
+            int length = WriteFinite(text, exponent_symbol, digits);
+            if (length >= 0) {
+                return new string(text[..length]);
             }
 
-            format = format.Trim();
-
-            if (format.Length < 2 || (format[0] != 'e' && format[0] != 'E')) {
-                throw new FormatException(format);
-            }
-
-            if (!(int.TryParse(format[1..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int digits)) || digits <= 1) {
-                throw new FormatException(format);
-            }
-
-            if (!IsFinite(this)) {
-                if (IsNaN(this)) {
-                    return double.NaN.ToString();
-                }
-                return IsPositive(this) ? double.PositiveInfinity.ToString() : double.NegativeInfinity.ToString();
-            }
-
-            (int sign, int exponent_dec, UInt128 mantissa_dec) = ToStringCore(digits);
-
-            if (mantissa_dec.IsZero) {
-                return (IsPositive(this) ? "0." : "-0.") + new string('0', digits) + $"{format[0]}0";
-            }
-
-            string num = mantissa_dec.ToString();
-            num = num.Insert(1, ".");
-
-            return $"{(IsPositive(this) ? "" : "-")}{num}{format[0]}{exponent_dec}";
+            // A custom culture can use a longer negative sign for the exponent.
+            return string.Create(-length, (value: this, exponent_symbol, digits), static (text, state) => {
+                state.value.WriteFinite(text, state.exponent_symbol, state.digits);
+            });
         }
 
         public string ToString(string format) {
             return ToString(format, null);
+        }
+
+        public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider provider) {
+            int digits = GetFormatDigits(format, out char exponent_symbol);
+            if (!IsFinite(this)) {
+                return Hi.TryFormat(destination, out charsWritten);
+            }
+
+            int length = WriteFinite(destination, exponent_symbol, digits);
+            charsWritten = Math.Max(0, length);
+            return length >= 0;
+        }
+
+        private static int GetFormatDigits(ReadOnlySpan<char> format, out char exponent_symbol) {
+            format = format.Trim();
+            if (format.IsEmpty) {
+                exponent_symbol = '\0';
+                return DecimalDigits - 1;
+            }
+            if (format[0] is not ('e' or 'E') ||
+                !int.TryParse(format[1..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int digits) || digits <= 1) {
+                throw new FormatException(format.ToString());
+            }
+
+            exponent_symbol = format[0];
+            return digits;
+        }
+
+        private int WriteFinite(Span<char> destination, char exponent_symbol, int digits) {
+            (int sign, int exponent, UInt128 mantissa) = ToStringCore(digits);
+            bool scientific = exponent_symbol != '\0';
+
+            Span<char> buffer = stackalloc char[UInt128.MaxValueDigits];
+            scoped ReadOnlySpan<char> num;
+            if (mantissa.IsZero && scientific) {
+                num = buffer[..(digits + 1)];
+                buffer[..num.Length].Fill('0');
+            }
+            else {
+                num = buffer[..mantissa.WriteDecimalDigits(buffer)];
+                if (!scientific && !mantissa.IsZero) {
+                    num = num.TrimEnd('0');
+                }
+            }
+
+            bool write_exponent = scientific || exponent is >= 8 or <= -4;
+            Span<char> exponent_buffer = stackalloc char[10];
+            int exponent_length = 0;
+            ReadOnlySpan<char> exponent_sign = [];
+            if (write_exponent) {
+                ((uint)Math.Abs(exponent)).TryFormat(exponent_buffer, out exponent_length);
+                if (exponent < 0) {
+                    exponent_sign = NumberFormatInfo.CurrentInfo.NegativeSign;
+                }
+            }
+
+            int point = write_exponent ? 1 : exponent + 1;
+            int integer_digits = Math.Clamp(point, 0, num.Length);
+            int integer_length = Math.Max(point, 1);
+            int fractional_zeros = Math.Max(0, -point);
+            int fraction_length = num.Length - integer_digits + fractional_zeros;
+            int length = (sign < 0 ? 1 : 0) + integer_length + (fraction_length > 0 ? fraction_length + 1 : 0) +
+                (write_exponent ? 1 + exponent_sign.Length + exponent_length : 0);
+            if (destination.Length < length) {
+                return -length;
+            }
+
+            int offset = 0;
+            if (sign < 0) {
+                destination[offset++] = '-';
+            }
+
+            num[..integer_digits].CopyTo(destination[offset..]);
+            destination.Slice(offset + integer_digits, integer_length - integer_digits).Fill('0');
+            offset += integer_length;
+            if (fraction_length > 0) {
+                destination[offset++] = '.';
+                destination.Slice(offset, fractional_zeros).Fill('0');
+                num[integer_digits..].CopyTo(destination[(offset + fractional_zeros)..]);
+                offset += fraction_length;
+            }
+            if (write_exponent) {
+                destination[offset++] = scientific ? exponent_symbol : 'e';
+                exponent_sign.CopyTo(destination[offset..]);
+                exponent_buffer[..exponent_length].CopyTo(destination[(offset + exponent_sign.Length)..]);
+            }
+
+            return length;
         }
 
         internal (int sign, int exponent_dec, UInt128 mantissa_dec) ToStringCore(int digits) {
@@ -120,10 +151,15 @@ namespace DoubleDouble {
             mantissa = UInt128.MulShift(mantissa, Consts.Dec.Decimals[digits + precision], FloatSplitter.MantissaBits * 2);
             mantissa = UInt128.MulShift(mantissa, mantissa_frac, FloatSplitter.MantissaBits * 2 - exponent_frac);
 
-            int mantissa_length = mantissa.ToString().Length;
-
-            if (mantissa_length > (digits + 1)) {
-                int trunc_digits = mantissa_length - (digits + 1);
+            // The scaled significand is near [1, 20) * 10^(digits + precision).
+            int trunc_digits = precision;
+            while (mantissa >= Consts.Dec.Decimals[digits + trunc_digits + 1]) {
+                trunc_digits++;
+            }
+            while (trunc_digits > 0 && mantissa < Consts.Dec.Decimals[digits + trunc_digits]) {
+                trunc_digits--;
+            }
+            if (trunc_digits > 0) {
                 exponent_dec = checked(exponent_dec + trunc_digits - precision);
                 mantissa = UInt128.RoundDiv(mantissa, Consts.Dec.Decimals[trunc_digits]);
             }
@@ -133,7 +169,7 @@ namespace DoubleDouble {
             }
 
             Debug.Assert(mantissa < Consts.Dec.Decimals[digits + 1], "overflow");
-            Debug.Assert(mantissa.ToString().Length == (digits + 1), "mismatch length");
+            Debug.Assert(mantissa >= Consts.Dec.Decimals[digits], "mismatch length");
 
             return (sign, exponent_dec, mantissa);
         }
