@@ -1,0 +1,231 @@
+using DoubleDouble;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+
+namespace DoubleDoubleTest.QDouble {
+    [TestClass]
+    public class ArithmeticTests {
+        [TestMethod]
+        public void AddTest() {
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            ddouble head = new ddouble(1d, t);
+            qdouble a = new qdouble(head, u), b = new qdouble(head, 2d * u);
+
+            qdouble sum = a + b;
+            Assert.AreEqual(new ddouble(2d, 2d * t), sum.Hi);
+            Assert.AreEqual((ddouble)(3d * u), sum.Lo);
+
+            qdouble widened = head, small = (ddouble)u;
+            sum = widened + small;
+            Assert.AreEqual(head, sum.Hi);
+            Assert.AreEqual((ddouble)u, sum.Lo);
+
+            qdouble zero = new qdouble(double.MaxValue, -double.MaxValue);
+            sum = zero + zero;
+            Assert.AreEqual(ddouble.Zero, sum.Hi);
+            Assert.AreEqual(ddouble.Zero, sum.Lo);
+        }
+
+        [TestMethod]
+        public void SubTest() {
+            double t = double.ScaleB(1d, -110), u = double.ScaleB(1d, -170);
+            qdouble a = new qdouble(1d, new ddouble(t, u)), b = new qdouble(1d, t);
+
+            qdouble difference = a - b;
+            Assert.AreEqual((ddouble)u, difference.Hi);
+            Assert.AreEqual(ddouble.Zero, difference.Lo);
+
+            difference = b - a;
+            Assert.AreEqual((ddouble)(-u), difference.Hi);
+            Assert.AreEqual(ddouble.Zero, difference.Lo);
+        }
+
+        [TestMethod]
+        public void MulTest() {
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            qdouble widened = new ddouble(1d, t);
+            qdouble product = widened * widened;
+            Assert.AreEqual(new ddouble(1d, 2d * t), product.Hi);
+            Assert.AreEqual((ddouble)(t * t), product.Lo);
+
+            qdouble a = new qdouble(new ddouble(1d, t), u);
+            qdouble b = new qdouble(new ddouble(1d, -t), -u);
+            product = a * b;
+            Assert.AreEqual(new ddouble(1d, -t * t), product.Hi);
+            Assert.AreEqual(new ddouble(-2d * t * u, -u * u), product.Lo);
+
+            double half_ulp = double.ScaleB(1d, -53);
+            qdouble near_tie = new ddouble(1.5d, double.BitDecrement(half_ulp));
+            product = near_tie * near_tie;
+            Assert.AreEqual(new ddouble(2.25d + 4d * half_ulp, -half_ulp - double.ScaleB(1d, -105)), product.Hi);
+            Assert.AreEqual(new ddouble(-double.ScaleB(1d, -158), double.ScaleB(1d, -212)), product.Lo);
+        }
+
+        [TestMethod]
+        public void DivTest() {
+            qdouble one = ddouble.One, three = (ddouble)3d;
+
+            double third = 1d / 3d;
+            ddouble expected_hi = new ddouble(third, double.ScaleB(third, -54));
+            qdouble quotient = one / three;
+            Assert.AreEqual(expected_hi, quotient.Hi);
+            Assert.AreEqual(ddouble.Ldexp(expected_hi, -108), quotient.Lo);
+
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            qdouble a = new qdouble(new ddouble(1d, t), u);
+            qdouble two = (ddouble)2d;
+            quotient = a / two;
+            Assert.AreEqual(new ddouble(0.5d, 0.5d * t), quotient.Hi);
+            Assert.AreEqual((ddouble)(0.5d * u), quotient.Lo);
+
+            quotient = new qdouble(0d, 6d) / new qdouble(1d, 2d);
+            Assert.AreEqual((ddouble)2d, quotient.Hi);
+            Assert.AreEqual(ddouble.Zero, quotient.Lo);
+
+            quotient = new qdouble(new ddouble(2d, 2d * t), 2d * u) / a;
+            Assert.AreEqual((ddouble)2d, quotient.Hi);
+            Assert.AreEqual(ddouble.Zero, quotient.Lo);
+        }
+
+        [TestMethod]
+        public void SpecialValuesTest() {
+            qdouble zero = ddouble.Zero, minus_zero = ddouble.MinusZero;
+            qdouble one = ddouble.One, infinity = ddouble.PositiveInfinity;
+            qdouble negative_infinity = ddouble.NegativeInfinity;
+
+            Assert.IsTrue(ddouble.IsMinusZero((minus_zero + minus_zero).Hi));
+            Assert.IsTrue(ddouble.IsPositiveInfinity((infinity - one).Hi));
+            Assert.IsTrue(ddouble.IsNaN((infinity + negative_infinity).Hi));
+            Assert.IsTrue(ddouble.IsNaN((infinity * zero).Hi));
+            Assert.IsTrue(ddouble.IsMinusZero((minus_zero * one).Hi));
+            Assert.IsTrue(ddouble.IsNegativeInfinity((one / minus_zero).Hi));
+            Assert.IsTrue(ddouble.IsNaN((zero / zero).Hi));
+        }
+
+        [TestMethod]
+        public void MixedOperatorsTest() {
+            foreach (string name in new[] { "op_Addition", "op_Subtraction", "op_Multiply", "op_Division" }) {
+                foreach (Type scalar in new[] { typeof(ddouble), typeof(double) }) {
+                    Assert.IsNotNull(typeof(qdouble).GetMethod(name, [typeof(qdouble), scalar]));
+                    Assert.IsNotNull(typeof(qdouble).GetMethod(name, [scalar, typeof(qdouble)]));
+                }
+            }
+        }
+
+        [TestMethod]
+        public void MixedAddTest() {
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            ddouble scalar = new ddouble(1d, t);
+            qdouble value = new qdouble(scalar, u);
+            ddouble expected_hi = new ddouble(2d, 2d * t);
+
+            AssertParts(expected_hi, u, value + scalar);
+            AssertParts(expected_hi, u, scalar + value);
+        }
+
+        [TestMethod]
+        public void MixedSubTest() {
+            ddouble scalar = new ddouble(1d, double.ScaleB(1d, -54));
+            ddouble u = double.ScaleB(1d, -110);
+            qdouble value = new qdouble(scalar, u);
+
+            AssertParts(u, ddouble.Zero, value - scalar);
+            AssertParts(-u, ddouble.Zero, scalar - value);
+        }
+
+        [TestMethod]
+        public void MixedMulTest() {
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            ddouble scalar = new ddouble(1d, -t);
+            qdouble value = new qdouble(new ddouble(1d, t), u);
+            ddouble expected_hi = new ddouble(1d, u - t * t), expected_lo = -t * u;
+
+            AssertParts(expected_hi, expected_lo, value * scalar);
+            AssertParts(expected_hi, expected_lo, scalar * value);
+            Assert.IsTrue(ddouble.IsMinusZero((value * ddouble.MinusZero).Hi));
+            Assert.IsTrue(ddouble.IsMinusZero((ddouble.MinusZero * value).Hi));
+        }
+
+        [TestMethod]
+        public void MixedDivTest() {
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            qdouble value = new qdouble(new ddouble(1d, t), u);
+            ddouble two = 2d;
+            AssertParts(new ddouble(0.5d, 0.5d * t), 0.5d * u, value / two);
+
+            // (1 - t) * (1 + t + t²) = 1 - t³.
+            qdouble divisor = new qdouble(new ddouble(1d, t), t * t);
+            double t3 = t * t * t;
+            AssertParts(new ddouble(1d, -t), new ddouble(t3, -t3 * t), ddouble.One / divisor);
+
+            qdouble minus_zero = ddouble.MinusZero;
+            Assert.IsTrue(ddouble.IsNegativeInfinity((value / ddouble.MinusZero).Hi));
+            Assert.IsTrue(ddouble.IsNegativeInfinity((ddouble.One / minus_zero).Hi));
+        }
+
+        [TestMethod]
+        public void DoubleAddTest() {
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            qdouble value = new qdouble(new ddouble(1d, t), u);
+            ddouble expected_hi = new ddouble(2d, t);
+
+            AssertParts(expected_hi, u, value + 1d);
+            AssertParts(expected_hi, u, 1d + value);
+        }
+
+        [TestMethod]
+        public void DoubleSubTest() {
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            qdouble value = new qdouble(new ddouble(1d, t), u);
+
+            AssertParts(new ddouble(t, u), ddouble.Zero, value - 1d);
+            AssertParts(new ddouble(-t, -u), ddouble.Zero, 1d - value);
+        }
+
+        [TestMethod]
+        public void DoubleMulTest() {
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            double scalar = double.BitIncrement(1d);
+            qdouble value = new qdouble(new ddouble(1d, t), u);
+            ddouble expected_hi = new ddouble(scalar, t * scalar), expected_lo = u * scalar;
+
+            AssertParts(expected_hi, expected_lo, value * scalar);
+            AssertParts(expected_hi, expected_lo, scalar * value);
+            Assert.IsTrue(ddouble.IsMinusZero((value * -0d).Hi));
+            Assert.IsTrue(ddouble.IsMinusZero((-0d * value).Hi));
+        }
+
+        [TestMethod]
+        public void DoubleDivTest() {
+            double t = double.ScaleB(1d, -54), u = double.ScaleB(1d, -110);
+            qdouble value = new qdouble(new ddouble(1d, t), u);
+            AssertParts(new ddouble(0.5d, 0.5d * t), 0.5d * u, value / 2d);
+
+            // (1 - t) * (1 + t + t²) = 1 - t³.
+            qdouble divisor = new qdouble(new ddouble(1d, t), t * t);
+            double t3 = t * t * t;
+            AssertParts(new ddouble(1d, -t), new ddouble(t3, -t3 * t), 1d / divisor);
+
+            qdouble minus_zero = -0d;
+            Assert.IsTrue(ddouble.IsNegativeInfinity((value / -0d).Hi));
+            Assert.IsTrue(ddouble.IsNegativeInfinity((1d / minus_zero).Hi));
+        }
+
+        [TestMethod]
+        public void MixedIntegerPrecisionTest() {
+            qdouble zero = 0d, one = 1d;
+            long signed = (1L << 53) + 1L;
+            ulong unsigned = ulong.MaxValue;
+
+            AssertParts(signed, ddouble.Zero, zero + signed);
+            AssertParts(unsigned, ddouble.Zero, unsigned - zero);
+            AssertParts(unsigned, ddouble.Zero, one * unsigned);
+            AssertParts(signed, ddouble.Zero, signed / one);
+        }
+
+        private static void AssertParts(ddouble expected_hi, ddouble expected_lo, qdouble actual) {
+            Assert.AreEqual(expected_hi, actual.Hi);
+            Assert.AreEqual(expected_lo, actual.Lo);
+        }
+    }
+}

@@ -8,6 +8,115 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class CastTests {
         [TestMethod]
+        public void QuadDoubleTest() {
+            ddouble original = ddouble.Pi;
+            qdouble widened = original;
+            Assert.AreEqual(original, widened.Hi);
+            Assert.AreEqual(ddouble.Zero, widened.Lo);
+            Assert.AreEqual(original, (ddouble)widened);
+            Assert.IsTrue(ddouble.IsMinusZero((ddouble)(qdouble)ddouble.MinusZero));
+
+            ddouble correction = double.ScaleB(1d, -108);
+            qdouble value = new qdouble(1d, correction);
+            ddouble expected = new ddouble(1d, (double)correction);
+            Assert.AreEqual(expected, value.Hi);
+            Assert.AreEqual(ddouble.Zero, value.Lo);
+            Assert.AreEqual(expected, (ddouble)value);
+        }
+
+        [TestMethod]
+        public void QuadDoubleDoubleTest() {
+            foreach (double value in new[] { -3.25d, 0d, -0d, double.Epsilon, double.MaxValue,
+                                             double.PositiveInfinity, double.NegativeInfinity, double.NaN }) {
+                qdouble widened = value;
+                long bits = BitConverter.DoubleToInt64Bits(value);
+                Assert.AreEqual(bits, BitConverter.DoubleToInt64Bits((double)widened.Hi));
+                Assert.AreEqual(ddouble.Zero, widened.Lo);
+                Assert.AreEqual(bits, BitConverter.DoubleToInt64Bits((double)widened));
+            }
+        }
+
+        [TestMethod]
+        public void QuadDoubleDoubleRoundingTest() {
+            ddouble midpoint = new ddouble(1d, double.ScaleB(1d, -53));
+            double offset = double.ScaleB(1d, -108);
+
+            Assert.AreEqual(1d, (double)(qdouble)midpoint);
+            Assert.AreEqual(1d, (double)new qdouble(midpoint, -offset));
+            Assert.AreEqual(double.BitIncrement(1d), (double)new qdouble(midpoint, offset));
+            Assert.AreEqual(double.BitDecrement(-1d), (double)new qdouble(-midpoint, -offset));
+
+            double near_max = double.ScaleB(1d, 969);
+            Assert.AreEqual(double.MaxValue, (double)new qdouble(new ddouble(double.MaxValue, -near_max), 2d * near_max));
+            Assert.AreEqual(double.PositiveInfinity, (double)new qdouble(double.MaxValue, 2d * near_max));
+            ddouble just_below_midpoint = new ddouble(2d * near_max, -double.Epsilon);
+            Assert.AreEqual(double.MaxValue, (double)new qdouble(double.MaxValue, just_below_midpoint));
+            Assert.AreEqual(double.MinValue, (double)new qdouble(double.MinValue, -just_below_midpoint));
+        }
+
+        [TestMethod]
+        public void QuadDoubleBitsTest() {
+            const ulong b0 = 0x8000_0000_0000_0200uL, b1 = 1uL << 46, b2 = 1uL << 59, b3 = 1uL << 55;
+            ddouble hi = new ddouble(1d, double.ScaleB(1d, -54) + double.ScaleB(1d, -81));
+            ddouble lo = new ddouble(double.ScaleB(1d, -132), double.ScaleB(1d, -200));
+
+            qdouble positive = (1, 0, b0, b1, b2, b3);
+            Assert.AreEqual(hi, positive.Hi);
+            Assert.AreEqual(lo, positive.Lo);
+
+            qdouble negative = (-1, 3, b0, b1, b2, b3);
+            Assert.AreEqual(-ddouble.Ldexp(hi, 3), negative.Hi);
+            Assert.AreEqual(-ddouble.Ldexp(lo, 3), negative.Lo);
+        }
+
+        [TestMethod]
+        public void QuadDoubleBitsRoundingTest() {
+            const ulong b0 = 0x8000_0000_0000_0200uL, b1 = 1uL << 18, b2 = 1uL << 27;
+            const ulong midpoint = 1uL << 38;
+            ddouble hi = new ddouble(1d, double.ScaleB(1d, -54));
+            double low = double.ScaleB(1d, -109), tail = double.ScaleB(1d, -164);
+            qdouble even = new qdouble(hi, new ddouble(low, tail));
+            qdouble next = new qdouble(hi, new ddouble(low, double.BitIncrement(tail)));
+
+            Assert.AreEqual(even, (qdouble)(+1, 0, b0, b1, b2, midpoint - 1));
+            Assert.AreEqual(even, (qdouble)(+1, 0, b0, b1, b2, midpoint));
+            Assert.AreEqual(next, (qdouble)(+1, 0, b0, b1, b2, midpoint + 1));
+            Assert.AreEqual(qdouble.CopySign(next, -1d), (qdouble)(-1, 0, b0, b1, b2, midpoint + 1));
+
+            qdouble all_ones = (+1, 0, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue);
+            Assert.AreEqual(new qdouble(2d, -double.ScaleB(1d, -255)), all_ones);
+        }
+
+        [TestMethod]
+        public void QuadDoubleBitsExponentTest() {
+            const ulong top = 0x8000_0000_0000_0000uL, overflow = 0xFFFF_FFFF_FFFF_FC00uL;
+
+            qdouble underflow = (-1, int.MinValue, top, 0uL, 0uL, 0uL);
+            Assert.IsTrue(ddouble.IsMinusZero(underflow.Hi));
+            Assert.AreEqual((qdouble)0d, (qdouble)(+1, -1075, top, 0uL, 0uL, 0uL));
+            Assert.AreEqual((qdouble)(-double.Epsilon), (qdouble)(-1, -1075, top, 0uL, 0uL, 1uL));
+
+            qdouble below = (+1, 1023, overflow - 1, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue);
+            qdouble midpoint = (+1, 1023, overflow, 0uL, 0uL, 0uL);
+            qdouble above = (-1, int.MaxValue, top, 0uL, 0uL, 0uL);
+            Assert.IsTrue(below > double.MaxValue);
+            Assert.AreEqual(double.MaxValue, (double)below);
+            Assert.AreEqual(double.PositiveInfinity, (double)midpoint);
+            Assert.AreEqual(double.NegativeInfinity, (double)above);
+        }
+
+        [TestMethod]
+        public void QuadDoubleBitsValidationTest() {
+            qdouble zero = (0, 0, 0uL, 0uL, 0uL, 0uL);
+            Assert.AreEqual(ddouble.Zero, zero.Hi);
+            Assert.AreEqual(ddouble.Zero, zero.Lo);
+
+            Assert.ThrowsExactly<ArgumentException>(() => { _ = (qdouble)(0, 1, 0uL, 0uL, 0uL, 0uL); });
+            Assert.ThrowsExactly<ArgumentException>(() => { _ = (qdouble)(0, 0, 0uL, 0uL, 0uL, 1uL); });
+            Assert.ThrowsExactly<ArgumentException>(() => { _ = (qdouble)(1, 0, 1uL, 0uL, 0uL, 0uL); });
+        }
+
+        [TestMethod]
         public void BigIntegerTest() {
             Assert.AreEqual(0d, (double)(ddouble)(BigInteger)(0));
             Assert.AreEqual(1d, (double)(ddouble)(BigInteger)(1));
