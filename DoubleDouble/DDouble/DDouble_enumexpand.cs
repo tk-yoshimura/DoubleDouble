@@ -34,7 +34,37 @@
         }
 
         public static ddouble Average(this IEnumerable<ddouble> source) {
-            return source.Sum() / source.Count();
+            ddouble acc = 0d;
+            double carry = 0d;
+            int count = 0;
+
+            foreach (ddouble v in source) {
+                ddouble d = v - carry;
+                ddouble acc_next = acc + d;
+
+                ddouble delta = acc_next - acc;
+                double delta_hi = delta.Hi, neg_d_hi = -d.Hi;
+                double hi = delta_hi + neg_d_hi;
+
+                if (hi == 0d) {
+                    double lo = delta.Lo - d.Lo;
+                    carry = lo != 0d ? lo : hi;
+                }
+                else if (double.IsFinite(hi)) {
+                    // TwoSum supplies the error needed to round the high component.
+                    double t = hi - delta_hi;
+                    double error = (delta_hi - (hi - t)) + (neg_d_hi - t);
+                    carry = hi + (error + (delta.Lo - d.Lo));
+                }
+                else {
+                    carry = ddouble.IsInfinity(delta) || ddouble.IsInfinity(d) ? delta_hi - d.Hi : hi;
+                }
+
+                acc = acc_next;
+                count = checked(count + 1);
+            }
+
+            return acc / count;
         }
 
         public static ddouble Min(this IEnumerable<ddouble> source) {

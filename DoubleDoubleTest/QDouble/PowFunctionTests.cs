@@ -6,6 +6,14 @@ namespace DoubleDoubleTest.QDouble {
     [TestClass]
     public class PowFunctionTests {
         [TestMethod]
+        public void SquareCubeTest() {
+            Assert.AreEqual((qdouble)4d, qdouble.Square(-2d));
+            Assert.AreEqual((qdouble)(-8d), qdouble.Cube(-2d));
+            Assert.IsTrue(qdouble.IsPositive(qdouble.Square(-0d)));
+            Assert.IsTrue(qdouble.IsNegative(qdouble.Cube(-0d)));
+        }
+
+        [TestMethod]
         public void Pow2PrecisionTest() {
             foreach (var (input, expected) in new[] {
                 ("0.375000476837158203125",

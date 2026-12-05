@@ -14,6 +14,10 @@ namespace DoubleDouble {
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         private const int pow_integer_limit = 1024;
 
+        public static qdouble Square(qdouble x) => x * x;
+
+        public static qdouble Cube(qdouble x) => x * x * x;
+
         public static qdouble Pow(qdouble x, long n) => Pow(x, (qdouble)(ddouble)n);
 
         public static qdouble Pow(qdouble x, qdouble y) {

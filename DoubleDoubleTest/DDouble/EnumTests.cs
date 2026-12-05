@@ -1,6 +1,7 @@
 using DoubleDouble;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PrecisionTestTools;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace DoubleDoubleTest.DDouble {
@@ -22,6 +23,7 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.IsNaN(xs_none.Min());
             PrecisionAssert.IsNaN(xs_none.Max());
+            PrecisionAssert.IsNaN(xs_none.Average());
 
             Assert.AreEqual(1, xs.MinIndex());
             Assert.AreEqual(2, xs.MaxIndex());
@@ -31,6 +33,23 @@ namespace DoubleDoubleTest.DDouble {
 
             Assert.AreEqual(-1, xs_none.MinIndex());
             Assert.AreEqual(-1, xs_none.MaxIndex());
+        }
+
+        [TestMethod]
+        public void AverageEnumeratesOnceTest() {
+            const int n = 10000;
+            ddouble[] values = Enumerable.Repeat(ddouble.Rcp(n), n).ToArray();
+            int enumerations = 0;
+
+            Assert.AreEqual(values.Sum() / n, Source().Average());
+            Assert.AreEqual(1, enumerations);
+
+            IEnumerable<ddouble> Source() {
+                enumerations++;
+                foreach (ddouble value in values) {
+                    yield return value;
+                }
+            }
         }
 
         [TestMethod]
