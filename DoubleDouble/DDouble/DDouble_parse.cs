@@ -90,8 +90,19 @@ namespace DoubleDouble {
             }
 
             int exponent_dec = 0;
-            if (exponent_index >= 0 && !int.TryParse(exponent, NumberStyles.Integer, CultureInfo.InvariantCulture, out exponent_dec)) {
-                return ParseStatus.InvalidExponent;
+            if (exponent_index >= 0) {
+                // Nine ASCII digits fit in Int32 before applying the sign.
+                if (ascii && exponent_digits.Length <= 9) {
+                    foreach (char digit in exponent_digits) {
+                        exponent_dec = exponent_dec * 10 + (digit - '0');
+                    }
+                    if (exponent[0] == '-') {
+                        exponent_dec = -exponent_dec;
+                    }
+                }
+                else if (!int.TryParse(exponent, NumberStyles.Integer, CultureInfo.InvariantCulture, out exponent_dec)) {
+                    return ParseStatus.InvalidExponent;
+                }
             }
 
             exponent_dec = checked(exponent_dec + point_position - leading_zeros);

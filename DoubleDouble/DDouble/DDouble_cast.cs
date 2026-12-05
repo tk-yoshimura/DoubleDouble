@@ -208,8 +208,8 @@ namespace DoubleDouble {
 
 
         internal static ddouble FromUInt128(UInt128 n) {
-            if (n.IsZero) {
-                return 0d;
+            if (n.Hi == 0 && n.Lo <= (1ul << 53)) {
+                return (double)n.Lo;
             }
 
             int lzc = UInt128.LeadingZeroCount(n);

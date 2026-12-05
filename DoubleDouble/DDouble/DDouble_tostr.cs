@@ -139,17 +139,10 @@ namespace DoubleDouble {
 
             (int sign, int exponent, UInt128 mantissa, _) = FloatSplitter.Split(this);
 
-            ddouble exponent_log10 = Lg2 * exponent;
-            ddouble exponent_int = Floor(exponent_log10);
-            int exponent_dec = (int)exponent_int;
-
-            ddouble log10_frac = Ldexp(Consts.Dec.Pow5(-exponent_dec), checked(exponent - exponent_dec));
-            (_, int exponent_frac, UInt128 mantissa_frac, _) = FloatSplitter.Split(log10_frac);
-
-            Debug.Assert(log10_frac >= 1d && log10_frac < 10d, "invalid frac");
+            (int exponent_dec, int shift, UInt128 mantissa_frac) = DecimalFormatScale.Get(exponent);
 
             mantissa = UInt128.MulShift(mantissa, Consts.Dec.Decimals[digits + precision], FloatSplitter.MantissaBits * 2);
-            mantissa = UInt128.MulShift(mantissa, mantissa_frac, FloatSplitter.MantissaBits * 2 - exponent_frac);
+            mantissa = UInt128.MulShift(mantissa, mantissa_frac, shift);
 
             // The scaled significand is near [1, 20) * 10^(digits + precision).
             int trunc_digits = precision;
@@ -172,6 +165,45 @@ namespace DoubleDouble {
             Debug.Assert(mantissa >= Consts.Dec.Decimals[digits], "mismatch length");
 
             return (sign, exponent_dec, mantissa);
+        }
+
+        private static class DecimalFormatScale {
+            private const int MinBinaryExponent = -1074, MaxBinaryExponent = 1023;
+            private const int MinDecimalExponent = -324, MaxDecimalExponent = 307;
+
+            // Binary scaling changes the exponent of the power of five and preserves its significand.
+            private static readonly (int shift, UInt128 mantissa)[] scales = CreateScales();
+
+            public static (int exponent, int shift, UInt128 mantissa) Get(int exponent) {
+                if (exponent is < MinBinaryExponent or > MaxBinaryExponent) {
+                    return ComputeScale(exponent);
+                }
+
+                // round(log10(2) * 2^30). Across the finite binary exponent range,
+                // the approximation error stays below 4e-7, while nonzero products are over 4e-4 from any integer.
+                int exponent_dec = (int)((exponent * 323228497L) >> 30);
+                (int shift, UInt128 mantissa) = scales[exponent_dec - MinDecimalExponent];
+                return (exponent_dec, shift - exponent, mantissa);
+            }
+
+            private static (int shift, UInt128 mantissa)[] CreateScales() {
+                var scales = new (int shift, UInt128 mantissa)[MaxDecimalExponent - MinDecimalExponent + 1];
+                for (int i = 0; i < scales.Length; i++) {
+                    int exponent_dec = MinDecimalExponent + i;
+                    (_, int exponent, UInt128 mantissa, _) = FloatSplitter.Split(Consts.Dec.Pow5(-exponent_dec));
+                    scales[i] = (FloatSplitter.MantissaBits * 2 + exponent_dec - exponent, mantissa);
+                }
+                return scales;
+            }
+
+            private static (int exponent, int shift, UInt128 mantissa) ComputeScale(int exponent) {
+                int exponent_dec = (int)Floor(Lg2 * exponent);
+                ddouble log10_frac = Ldexp(Consts.Dec.Pow5(-exponent_dec), checked(exponent - exponent_dec));
+                (_, int exponent_frac, UInt128 mantissa, _) = FloatSplitter.Split(log10_frac);
+                Debug.Assert(log10_frac >= 1d && log10_frac < 10d, "invalid frac");
+
+                return (exponent_dec, FloatSplitter.MantissaBits * 2 - exponent_frac, mantissa);
+            }
         }
 
         internal static partial class Consts {

@@ -376,6 +376,15 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void ParseDigitBoundariesTest() {
+            Assert.AreEqual((ddouble)0.125, ddouble.Parse("1.25E-000000001"));
+            Assert.AreEqual((ddouble)125, ddouble.Parse("1.25e+0000000002"));
+            Assert.AreEqual((ddouble)9007199254740991ul, ddouble.Parse("9007199254740991"));
+            Assert.AreEqual((ddouble)9007199254740992ul, ddouble.Parse("9007199254740992"));
+            Assert.AreEqual((ddouble)9007199254740993ul, ddouble.Parse("9007199254740993"));
+        }
+
+        [TestMethod]
         public void ParseLimitTest() {
             string p9 = "0.9";
 

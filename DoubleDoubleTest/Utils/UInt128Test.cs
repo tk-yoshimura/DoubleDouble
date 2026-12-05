@@ -245,6 +245,16 @@ namespace DoubleDoubleTest.Utils {
         }
 
         [TestMethod]
+        public void ParseMaxValueChunksTest() {
+            BigInteger radix = BigInteger.Pow(10, 19);
+            BigInteger prefix = maxvalue - maxvalue % radix;
+            foreach (BigInteger boundary in new[] { prefix - 1, prefix, maxvalue, maxvalue + 1, prefix + radix }) {
+                Assert.AreEqual(boundary <= maxvalue, UInt128.TryParse(boundary.ToString(), out UInt128 actual));
+                Assert.AreEqual(boundary <= maxvalue ? boundary : BigInteger.Zero, (BigInteger)actual);
+            }
+        }
+
+        [TestMethod]
         public void CmpTest() {
             UInt128 v1 = new(1u, 2u, 3u, 4u);
             UInt128 v2 = new(2u, 2u, 3u, 4u);

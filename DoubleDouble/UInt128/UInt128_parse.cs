@@ -91,12 +91,18 @@ namespace DoubleDouble {
         private static bool TryParseFullWidth(ReadOnlySpan<char> digits, out UInt128 result) {
             result = Zero;
             if (digits.Length != MaxValueDigits || digits[0] is < '0' or > '3' ||
-                digits.SequenceCompareTo("340282366920938463463374607431768211455") > 0 ||
                 !TryReadDecimalChunks(digits[1..], out UInt64 upper, out UInt64 lower)) {
                 return false;
             }
 
-            UInt128 prefix = JoinDecimalChunks((UInt64)(digits[0] - '0'), upper);
+            // MaxValue splits into 3 | 4028236692093846346 | 3374607431768211455 in base 10^19.
+            const UInt64 maxUpper = 4028236692093846346ul, maxLower = 3374607431768211455ul;
+            UInt64 leading = (UInt64)(digits[0] - '0');
+            if (leading == 3 && (upper > maxUpper || (upper == maxUpper && lower > maxLower))) {
+                return false;
+            }
+
+            UInt128 prefix = JoinDecimalChunks(leading, upper);
             UInt128 suffix = JoinDecimalChunks(prefix.lo, lower);
             result = new UInt128(prefix.hi * UIntUtil.UInt64MaxDecimal + suffix.hi, suffix.lo);
             return true;
