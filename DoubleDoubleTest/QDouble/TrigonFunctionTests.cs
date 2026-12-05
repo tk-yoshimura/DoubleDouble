@@ -63,6 +63,131 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void HyperbolicPrecisionTest() {
+            foreach (var (x, sinh, cosh, tanh) in new[] {
+                (0.125d,
+                    "1.2532577524111545698205754229137156817174915337726544207125535843535714133436e-1",
+                    "1.0078226778257108598469496855204223043937539783679161838415646776434664365456e0",
+                    "1.2435300177159620805464727580589270767591879251533875041466999087225624828432e-1"),
+                (18.25d,
+                    "4.2154534615632521726037750000331247021549381122995611655609967714715366577739e7",
+                    "4.2154534615632533587157901344161080120638854668054679861550295644689971828052e7",
+                    "9.9999999999999971862765751077068613541481329215848436583323464145969726528995e-1"),
+            }) {
+                AssertRelative(sinh, qdouble.Sinh(x));
+                AssertRelative(cosh, qdouble.Cosh(x));
+                AssertRelative(tanh, qdouble.Tanh(x));
+                Assert.AreEqual(-qdouble.Sinh(x), qdouble.Sinh(-x));
+                Assert.AreEqual(qdouble.Cosh(x), qdouble.Cosh(-x));
+                Assert.AreEqual(-qdouble.Tanh(x), qdouble.Tanh(-x));
+            }
+
+            AssertRelative("9.9999999999999999999999999999998543741964335671233140605256624499938484698349e-1", qdouble.Tanh(37d));
+        }
+
+        [TestMethod]
+        public void HyperbolicRangeTest() {
+            qdouble expected = "1.4342530302495123030347795601215930451088304822241257469408568564354529023334e308";
+            AssertRelative(expected, qdouble.Sinh(710.25d));
+            AssertRelative(-expected, qdouble.Sinh(-710.25d));
+            AssertRelative(expected, qdouble.Cosh(710.25d));
+            Assert.IsTrue(qdouble.IsPositiveInfinity(qdouble.Sinh(710.5d)));
+            Assert.IsTrue(qdouble.IsPositiveInfinity(qdouble.Cosh(710.5d)));
+
+            Assert.AreEqual((qdouble)double.Epsilon, qdouble.Sinh(double.Epsilon));
+            Assert.AreEqual((qdouble)(-double.Epsilon), qdouble.Tanh(-double.Epsilon));
+            Assert.AreEqual((qdouble)double.Epsilon, 1d - qdouble.Tanh(372.75d));
+            Assert.AreEqual(qdouble.One, qdouble.Tanh(373d));
+        }
+
+        [TestMethod]
+        public void HyperbolicSpecialValuesTest() {
+            Assert.IsTrue(qdouble.IsNaN(qdouble.Sinh(qdouble.NaN)));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.Cosh(qdouble.NaN)));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.Tanh(qdouble.NaN)));
+
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.Sinh(qdouble.PlusZero)));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.Sinh(qdouble.MinusZero)));
+            Assert.AreEqual(qdouble.One, qdouble.Cosh(qdouble.PlusZero));
+            Assert.AreEqual(qdouble.One, qdouble.Cosh(qdouble.MinusZero));
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.Tanh(qdouble.PlusZero)));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.Tanh(qdouble.MinusZero)));
+
+            Assert.AreEqual(qdouble.PositiveInfinity, qdouble.Sinh(qdouble.PositiveInfinity));
+            Assert.AreEqual(qdouble.NegativeInfinity, qdouble.Sinh(qdouble.NegativeInfinity));
+            Assert.AreEqual(qdouble.PositiveInfinity, qdouble.Cosh(qdouble.PositiveInfinity));
+            Assert.AreEqual(qdouble.PositiveInfinity, qdouble.Cosh(qdouble.NegativeInfinity));
+            Assert.AreEqual(qdouble.One, qdouble.Tanh(qdouble.PositiveInfinity));
+            Assert.AreEqual(qdouble.MinusOne, qdouble.Tanh(qdouble.NegativeInfinity));
+        }
+
+        [TestMethod]
+        public void InverseTrigPrecisionTest() {
+            foreach (var (x, asin, acos, atan) in new[] {
+                (0.0625d,
+                    "6.2540761796491390800601636896380760041331164053928383318862491973566390683e-2",
+                    "1.5082555649984052284307200547433706820572535356336245271686098041803418124e0",
+                    "6.2418809995957348473979112985505113606273887797499194607527816898690267216e-2"),
+                (-0.875d,
+                    "-1.0654358165107393122600068176523294975941972334938765232196247386727580821e0",
+                    "2.6362321433056359314913285092920809396927819331814294337070970348266662853e0",
+                    "-7.1882999962162450541701415152590465395141912001831708554277968286112000910e-1"),
+            }) {
+                AssertRelative(asin, qdouble.Asin(x));
+                AssertRelative(acos, qdouble.Acos(x));
+                AssertRelative(atan, qdouble.Atan(x));
+            }
+
+            AssertRelative("2.4497866312686415417208248121127581091414409838118406712737591466735511958e-1", qdouble.Atan(0.25d));
+            AssertRelative("1.2722973952087173412961937498224804940684343058664604656945736374448560011e0", qdouble.Atan(3.25d));
+            qdouble angle = "2.5702551737561664357146629918086572512260222785131214866390281792427354491e0";
+            AssertRelative(qdouble.Pi - angle, qdouble.Atan2(2.25d, 3.5d));
+            AssertRelative(angle, qdouble.Atan2(2.25d, -3.5d));
+            AssertRelative(-angle, qdouble.Atan2(-2.25d, -3.5d));
+            AssertRelative(angle - qdouble.Pi, qdouble.Atan2(-2.25d, 3.5d));
+        }
+
+        [TestMethod]
+        public void InverseTrigRangeTest() {
+            qdouble quarter_pi = qdouble.Ldexp(qdouble.Pi, -2);
+            Assert.AreEqual(quarter_pi, qdouble.Atan2(qdouble.MaxValue, qdouble.MaxValue));
+            Assert.AreEqual(qdouble.Atan(2d), qdouble.Atan2(2d * double.Epsilon, double.Epsilon));
+            Assert.AreEqual((qdouble)double.Epsilon, qdouble.Atan2(3d * double.Epsilon, 2.5d));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.Atan2(-double.Epsilon, qdouble.MaxValue)));
+
+            Assert.AreEqual((qdouble)double.Epsilon, qdouble.Asin(double.Epsilon));
+            Assert.AreEqual((qdouble)(-double.Epsilon), qdouble.Atan(-double.Epsilon));
+            Assert.AreEqual(qdouble.Sqrt(2d * double.Epsilon), qdouble.Acos(1d - (qdouble)double.Epsilon));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.Asin(1d + (qdouble)double.Epsilon)));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.Acos(-1d - (qdouble)double.Epsilon)));
+        }
+
+        [TestMethod]
+        public void InverseTrigSpecialValuesTest() {
+            qdouble half_pi = qdouble.Ldexp(qdouble.Pi, -1);
+            Assert.AreEqual(half_pi, qdouble.Asin(1d));
+            Assert.AreEqual(-half_pi, qdouble.Asin(-1d));
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.Acos(1d)));
+            Assert.AreEqual(qdouble.Pi, qdouble.Acos(-1d));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.Asin(qdouble.MinusZero)));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.Atan(qdouble.MinusZero)));
+            Assert.AreEqual(half_pi, qdouble.Atan(qdouble.PositiveInfinity));
+            Assert.AreEqual(-half_pi, qdouble.Atan(qdouble.NegativeInfinity));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.Atan(qdouble.NaN)));
+
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.Atan2(qdouble.PlusZero, qdouble.PlusZero)));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.Atan2(qdouble.MinusZero, qdouble.PlusZero)));
+            Assert.AreEqual(qdouble.Pi, qdouble.Atan2(qdouble.PlusZero, qdouble.MinusZero));
+            Assert.AreEqual(-qdouble.Pi, qdouble.Atan2(qdouble.MinusZero, qdouble.MinusZero));
+            Assert.AreEqual(half_pi, qdouble.Atan2(1d, qdouble.MinusZero));
+            Assert.AreEqual(-half_pi, qdouble.Atan2(-1d, qdouble.PlusZero));
+            foreach (qdouble x in new[] { qdouble.NaN, qdouble.PositiveInfinity, qdouble.NegativeInfinity }) {
+                Assert.IsTrue(qdouble.IsNaN(qdouble.Atan2(x, 1d)));
+                Assert.IsTrue(qdouble.IsNaN(qdouble.Atan2(1d, x)));
+            }
+        }
+
+        [TestMethod]
         public void PiQuadrantsTest() {
             Assert.AreEqual(qdouble.One, qdouble.SinPi(0.5d));
             Assert.AreEqual(qdouble.MinusOne, qdouble.CosPi(1d));
