@@ -104,7 +104,7 @@ namespace DoubleDoubleTest.Utils {
                 UInt128 _ = UInt128.MaxDigit * 10;
             }, $"maxdigit * 10");
 
-            Assert.AreEqual(UInt128.MaxDigit.ToString().Length, UInt128.MaxValueDigits);
+            Assert.AreEqual(UInt128.MaxValueDigits, UInt128.MaxDigit.ToString().Length);
         }
 
         [TestMethod]
@@ -215,6 +215,12 @@ namespace DoubleDoubleTest.Utils {
             Assert.ThrowsExactly<FormatException>(() => {
                 UInt128 v7 = "";
             });
+
+            Assert.IsTrue(UInt128.TryParse("00010000000000000000000", out UInt128 chunkBoundary));
+            Assert.AreEqual("10000000000000000000", chunkBoundary.ToString());
+            Assert.AreEqual("1023456789", UInt128.Parse("123456789\n").ToString());
+            Assert.IsFalse(UInt128.TryParse("340282366920938463463374607431768211456", out _));
+            Assert.IsFalse(UInt128.TryParse("1\n\n", out _));
         }
 
         [TestMethod]
