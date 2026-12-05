@@ -13,8 +13,26 @@
                 return PositiveInfinity;
             }
 
-            int scale;
-            (scale, (a, b)) = AdjustScale(exp: 0, (a, b));
+            if (a < b) {
+                (b, a) = (a, b);
+            }
+
+            int a_exp = ILogB(a), b_exp = ILogB(b);
+
+            const int eps_approximate_threshold = 60;
+
+            // agm(c a, c b) = c agm(a, b)
+            // agm(1, t) approx %pi / (2 * log(4 / t))  (t << 1)
+            if (a_exp - b_exp >= eps_approximate_threshold) {
+                (a, b) = (ScaleB(a, -a_exp), ScaleB(b, -b_exp));
+
+                ddouble v = Pi / (2d * (Ln2 * (2 + (a_exp - b_exp)) + Log(a / b)));
+                ddouble u = a * Ldexp(v, a_exp);
+
+                return u;
+            }
+
+            (a, b) = (ScaleB(a, -a_exp), ScaleB(b, -a_exp));
 
             if (IsZero(a) || IsZero(b)) {
                 return 0d;
@@ -28,7 +46,7 @@
                 }
             }
 
-            ddouble y = Ldexp(a, -scale);
+            ddouble y = Ldexp(a, a_exp);
 
             return y;
         }
