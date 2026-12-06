@@ -264,6 +264,24 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void PiFunctionsReduceLargeArgumentsWithExtendedLowComponentsTest() {
+            double head = double.ScaleB(1d, 105);
+            ddouble offset = new ddouble(double.ScaleB(1d, -160), double.ScaleB(1d, -220));
+            ddouble phase = new ddouble(head, -0.375d);
+            qdouble extended = new qdouble(phase, offset);
+
+            Assert.IsFalse(ddouble.IsZero(extended.Lo));
+            foreach ((qdouble x, qdouble reduced) in new[] {
+                ((qdouble)phase, (qdouble)(-0.375d)),
+                (extended, new qdouble(-0.375d, offset)),
+            }) {
+                AssertRelative(qdouble.SinPi(reduced), qdouble.SinPi(x));
+                AssertRelative(qdouble.CosPi(reduced), qdouble.CosPi(x));
+                AssertRelative(qdouble.TanPi(reduced), qdouble.TanPi(x));
+            }
+        }
+
+        [TestMethod]
         public void RadianFunctionBranchesTest() {
             for (int i = -64; i <= 64; i++) {
                 AssertTrig(double.ScaleB(i, -4), pi_scaled: false);

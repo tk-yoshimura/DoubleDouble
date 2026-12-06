@@ -9,7 +9,7 @@ namespace DoubleDouble {
         private const int trig_tiny_exponent = -2 * (FloatSplitter.MantissaBits + 1);
 
         public static qdouble SinPi(qdouble x) {
-            return SinPiHalf(Ldexp(ReducePeriod(x, 2d), 1));
+            return SinPiHalf(Ldexp(ReducePeriod(x, 1, 2d), 1));
         }
 
         public static qdouble Sin(qdouble x) {
@@ -27,7 +27,7 @@ namespace DoubleDouble {
         }
 
         public static qdouble CosPi(qdouble x) {
-            return SinPiHalf(Ldexp(ReducePeriod(Abs(x), 2d), 1) + 1d);
+            return SinPiHalf(Ldexp(ReducePeriod(Abs(x), 1, 2d), 1) + 1d);
         }
 
         public static qdouble Cos(qdouble x) {
@@ -52,7 +52,7 @@ namespace DoubleDouble {
                 return -TanPi(-x);
             }
 
-            qdouble s = ReducePeriod(x, 1d);
+            qdouble s = ReducePeriod(x, 0, 1d);
             if (s < 0.25d) {
                 qdouble sin = SinPi(s), cos = Sqrt(1d - sin * sin);
                 return sin / cos;
@@ -82,7 +82,17 @@ namespace DoubleDouble {
             return (quadrant & 1) == 0 ? tan : -1d / tan;
         }
 
-        private static qdouble ReducePeriod(qdouble x, double period) => Abs(x) >= period ? x % period : x;
+        private static qdouble ReducePeriod(qdouble x, int period_exp, double period) {
+            if (Abs(x) >= period) {
+                if (ddouble.IsFinite(x.hi) && ddouble.IsZero(x.lo)) {
+                    return ddouble.FastModPower2(x.hi, period_exp, period);
+                }
+
+                return x % period;
+            }
+
+            return x;
+        }
 
         internal static qdouble SinPiHalf(qdouble x) {
             if (!IsFinite(x)) {
@@ -92,7 +102,7 @@ namespace DoubleDouble {
                 return -SinPiHalf(-x);
             }
 
-            x = ReducePeriod(x, 4d);
+            x = ReducePeriod(x, 2, 4d);
             bool negative = x >= 2d;
             if (negative) {
                 x = 4d - x;

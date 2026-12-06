@@ -30,11 +30,14 @@ namespace DoubleDouble {
         }
 
         public static ddouble TanPi(ddouble x) {
+            if (!IsFinite(x)) {
+                return NaN;
+            }
             if (IsNegative(x)) {
                 return -TanPi(-x);
             }
 
-            ddouble s = x - Floor(x);
+            ddouble s = FastModPower2(x, 0, 1d);
 
             if (s <= 0.25d) {
                 ddouble sn = SinPi(s), cn = Sqrt(1d - sn * sn);
@@ -66,12 +69,7 @@ namespace DoubleDouble {
                 return -SinPiHalf(-x);
             }
 
-            if (x >= 4d) {
-                x -= Ldexp(Floor(Ldexp(x, -2)), 2);
-                if (IsNegative(x)) {
-                    x += 4d;
-                }
-            }
+            x = FastModPower2(x, 2, 4d);
 
             int sign = 1;
             if (x >= 2d) {
@@ -113,13 +111,7 @@ namespace DoubleDouble {
                 return NaN;
             }
 
-            x = Abs(x);
-            if (x >= 4d) {
-                x -= Ldexp(Floor(Ldexp(x, -2)), 2);
-                if (IsNegative(x)) {
-                    x = Abs(x);
-                }
-            }
+            x = FastModPower2(Abs(x), 2, 4d);
 
             bool negative = false;
             if (x > 1d) {

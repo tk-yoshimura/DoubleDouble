@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace DoubleDouble {
     public partial struct ddouble {
@@ -414,6 +415,28 @@ namespace DoubleDouble {
             ddouble y = IsPositive(a) ? abs_y : -abs_y;
 
             return y;
+        }
+
+        // return x % 2^mod_exp
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static ddouble FastModPower2(ddouble x, int mod_exp, double mod) {
+            Debug.Assert(IsFinite(x));
+            Debug.Assert(mod == double.ScaleB(1d, mod_exp));
+
+            if (double.Abs(x.hi) >= mod) {
+                double hi = x.hi % mod;
+                double lo = double.Abs(x.lo) >= mod ? x.lo % mod : x.lo;
+
+                // A nonzero high remainder dominates the low component. When it vanishes,
+                // an opposing low remainder needs a full period to keep the dividend's sign.
+                if (hi == 0d && lo != 0d && double.IsNegative(lo) != double.IsNegative(x.hi)) {
+                    hi = double.CopySign(mod, x.hi);
+                }
+
+                return new(hi, lo);
+            }
+
+            return x;
         }
 
         // Assumes finite inputs and an exponent gap of at most FloatSplitter.MantissaBits + 16 between hi and a nonzero lo.

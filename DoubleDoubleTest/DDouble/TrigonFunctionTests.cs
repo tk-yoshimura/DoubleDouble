@@ -199,6 +199,21 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void PiFunctionsReduceLargeArgumentsWithOpposingLowComponentsTest() {
+            ddouble x = new ddouble(double.ScaleB(1d, 105), -0.375d);
+            ddouble sine = -ddouble.Sqrt(2d + ddouble.Sqrt2) / 2d;
+            ddouble cosine = ddouble.Sqrt(2d - ddouble.Sqrt2) / 2d;
+            ddouble tangent = -1d - ddouble.Sqrt2;
+
+            PrecisionAssert.AlmostEqual(sine, ddouble.SinPi(x), 1e-30);
+            PrecisionAssert.AlmostEqual(-sine, ddouble.SinPi(-x), 1e-30);
+            PrecisionAssert.AlmostEqual(cosine, ddouble.CosPi(x), 1e-30);
+            PrecisionAssert.AlmostEqual(cosine, ddouble.CosPi(-x), 1e-30);
+            PrecisionAssert.AlmostEqual(tangent, ddouble.TanPi(x), 1e-30);
+            PrecisionAssert.AlmostEqual(-tangent, ddouble.TanPi(-x), 1e-30);
+        }
+
+        [TestMethod]
         public void TanPiTest() {
             for (decimal d = -10m; d <= +10m; d += 0.01m) {
                 if (decimal.Abs(d) % 1m == 0.5m) {

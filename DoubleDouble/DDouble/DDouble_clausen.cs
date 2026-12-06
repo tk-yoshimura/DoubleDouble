@@ -17,12 +17,7 @@ namespace DoubleDouble {
                 x *= RcpPi;
             }
 
-            if (x >= 2d) {
-                x -= Ldexp(Floor(Ldexp(x, -1)), 1);
-                if (IsNegative(x)) {
-                    x += 2d;
-                }
-            }
+            x = FastModPower2(x, 1, 2d);
 
             if (x == 0d) {
                 return 0d;

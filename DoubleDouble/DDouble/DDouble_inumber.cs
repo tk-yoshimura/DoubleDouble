@@ -64,8 +64,8 @@ namespace DoubleDouble {
         public static bool IsNegative(ddouble value) => double.IsNegative(value.Hi);
 
         public static bool IsInteger(ddouble value) => IsFinite(value) && Truncate(value) == value;
-        public static bool IsEvenInteger(ddouble value) => IsInteger(value) && (Abs(value % 2d) == 0d);
-        public static bool IsOddInteger(ddouble value) => IsInteger(value) && (Abs(value % 2d) == 1d);
+        public static bool IsEvenInteger(ddouble value) => IsInteger(value) && IsZero(FastModPower2(value, 1, 2d));
+        public static bool IsOddInteger(ddouble value) => IsInteger(value) && (Abs(FastModPower2(value, 1, 2d)) == 1d);
 
         public static ddouble MaxMagnitude(ddouble x, ddouble y) {
             ddouble ax = Abs(x), ay = Abs(y);

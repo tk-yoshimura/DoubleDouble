@@ -31,7 +31,7 @@ namespace DoubleDouble {
                     return centered ? NaN : Sign(m) * PositiveInfinity;
                 }
 
-                ddouble m_cycle = (m * RcpPi) % 2d;
+                ddouble m_cycle = FastModPower2(m * RcpPi, 1, 2d);
 
                 if (centered) {
                     ddouble y = (m_cycle <= 1d)

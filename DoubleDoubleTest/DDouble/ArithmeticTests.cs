@@ -823,6 +823,24 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        public void FastModPower2PreservesSignAndLowComponentTest(int exponent) {
+            double period = double.ScaleB(1d, exponent), offset = double.ScaleB(1d, exponent - 120);
+            double head = double.ScaleB(1d, 105);
+            ddouble below = new ddouble(period, -offset);
+
+            Assert.AreEqual(below, ddouble.FastModPower2(below, exponent, period));
+            Assert.AreEqual(below, ddouble.FastModPower2(new ddouble(head, -offset), exponent, period));
+            Assert.AreEqual(-below, ddouble.FastModPower2(new ddouble(-head, offset), exponent, period));
+            Assert.AreEqual((ddouble)offset, ddouble.FastModPower2(new ddouble(head, offset), exponent, period));
+            Assert.AreEqual((ddouble)(period / 4d), ddouble.FastModPower2(new ddouble(head, -5.75d * period), exponent, period));
+            PrecisionAssert.IsPlusZero(ddouble.FastModPower2(head, exponent, period));
+            PrecisionAssert.IsMinusZero(ddouble.FastModPower2(-head, exponent, period));
+        }
+
+        [TestMethod]
         public void RemTest() {
             foreach (double m in new double[] { -0d, -1, -2, -3, -5, -6, -7, -9, -10, 0d, 1, 2, 3, 5, 6, 7, 9, 10 }) {
                 foreach (double n in new double[] { -3, -7, -13, -17, -257, 3, 7, 13, 17, 257 }) {
