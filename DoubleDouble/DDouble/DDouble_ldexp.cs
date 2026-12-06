@@ -1,6 +1,5 @@
-﻿using System.Runtime.CompilerServices;
-
-using System.Numerics;
+﻿using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace DoubleDouble {
     public partial struct ddouble {
