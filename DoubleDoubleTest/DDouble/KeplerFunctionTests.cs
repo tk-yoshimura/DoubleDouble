@@ -14,6 +14,13 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.AreEqual(expected_slope, ddouble.KeplerE(m, eccentricity) / m, 1e-30);
             PrecisionAssert.AreEqual(expected_centered_slope, ddouble.KeplerE(m, eccentricity, centered: true) / m, 1e-30);
+
+            ddouble positive_zero = ddouble.KeplerE(0d, eccentricity, centered: true);
+            ddouble negative_zero = ddouble.KeplerE(ddouble.MinusZero, eccentricity, centered: true);
+            Assert.IsTrue(ddouble.IsZero(positive_zero));
+            Assert.IsTrue(ddouble.IsZero(negative_zero));
+            Assert.AreEqual(expected_centered_slope < 0d, ddouble.IsNegative(positive_zero));
+            Assert.AreEqual(expected_centered_slope > 0d, ddouble.IsNegative(negative_zero));
         }
 
         [TestMethod]
@@ -79,6 +86,10 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(-20, -120)]
         [DataRow(-30, -500)]
         [DataRow(-100, -500)]
+        [DataRow(-340, -1000)]
+        [DataRow(-340, -1001)]
+        [DataRow(-60, -1074)]
+        [DataRow(-20, -1074)]
         public void KeplerEInLinearRegimeNearUnitEccentricityTest(int eccentricityExponent, int meanExponent) {
             ddouble offset = double.ScaleB(1d, eccentricityExponent), mean = double.ScaleB(1d, meanExponent);
             ddouble expected = double.ScaleB(1d, meanExponent - eccentricityExponent);
@@ -86,7 +97,32 @@ namespace DoubleDoubleTest.DDouble {
             // The term |e - 1| * x dominates the cubic term at these inputs.
             PrecisionAssert.AlmostEqual(expected, ddouble.KeplerE(mean, 1d - offset), 2e-29);
             PrecisionAssert.AlmostEqual(expected, ddouble.KeplerE(mean, 1d + offset), 2e-29);
-            //TODO CHECK For e = 1 +/- 2^-340 and m = 2^-1000 the result is of order 1e-100. The linear term gives x = 2^-660.
+            PrecisionAssert.AlmostEqual(expected - mean, ddouble.KeplerE(mean, 1d - offset, centered: true), 2e-29);
+            PrecisionAssert.AlmostEqual(expected - mean, ddouble.KeplerE(mean, 1d + offset, centered: true), 2e-29);
+        }
+
+        [TestMethod]
+        [DataRow(-200, -392)]
+        [DataRow(-200, -400)]
+        [DataRow(-200, -408)]
+        [DataRow(-330, -660)]
+        [DataRow(-350, -700)]
+        [DataRow(-160, -550)]
+        public void KeplerEInLinearToCubicTransitionTest(int rootExponent, int eccentricityExponent) {
+            ddouble root = double.ScaleB(3d, rootExponent);
+            ddouble offset = double.ScaleB(1d, eccentricityExponent);
+            // The quintic and higher terms are below working precision for these roots.
+            ddouble cubic = double.ScaleB(4.5d, 3 * rootExponent);
+
+            foreach (int side in new int[] { -1, 1 }) {
+                ddouble eccentricity = 1d + side * offset;
+                ddouble mean = offset * root + eccentricity * cubic;
+
+                PrecisionAssert.AlmostEqual(root, ddouble.KeplerE(mean, eccentricity), 2e-29);
+                PrecisionAssert.AlmostEqual(-root, ddouble.KeplerE(-mean, eccentricity), 2e-29);
+                PrecisionAssert.AlmostEqual(root - mean, ddouble.KeplerE(mean, eccentricity, centered: true), 2e-29);
+                PrecisionAssert.AlmostEqual(mean - root, ddouble.KeplerE(-mean, eccentricity, centered: true), 2e-29);
+            }
         }
 
         [TestMethod]

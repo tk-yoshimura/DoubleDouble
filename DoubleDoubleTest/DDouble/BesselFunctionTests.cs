@@ -192,11 +192,17 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(-511)]
         [DataRow(-535)]
         [DataRow(-537)]
+        [DataRow(-538)]
+        [DataRow(-539)]
+        [DataRow(-1023)]
+        [DataRow(-1074)]
         public void BesselHalfOrderAtSubnormalSquaredArgumentTest(int exponent) {
             ddouble x = double.ScaleB(1d, exponent);
-            ddouble large = ddouble.Sqrt(2d / (ddouble.Pi * x)), small = x * large;
+            ddouble root = ddouble.Sqrt(x), factor = ddouble.Sqrt(2d / ddouble.Pi);
+            ddouble large = factor / root, small = factor * root;
             const double tolerance = 5e-30;
 
             // At these arguments the half-order closed forms reduce to their leading terms.
@@ -206,8 +212,90 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.AlmostEqual(small, ddouble.BesselY(-0.5d, x), tolerance);
             PrecisionAssert.AlmostEqual(small, ddouble.BesselI(0.5d, x), tolerance);
             PrecisionAssert.AlmostEqual(large, ddouble.BesselI(-0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(small, ddouble.BesselI(0.5d, x, scale: true), tolerance);
+            PrecisionAssert.AlmostEqual(large, ddouble.BesselI(-0.5d, x, scale: true), tolerance);
             PrecisionAssert.AlmostEqual(1d / small, ddouble.BesselK(0.5d, x), tolerance);
-            //TODO CHECK At x = 2^-538 the same J, Y, I and K calls return zero or infinity. All seven leading terms are finite and nonzero.
+            PrecisionAssert.AlmostEqual(1d / small, ddouble.BesselK(-0.5d, x, scale: true), tolerance);
+        }
+
+        [TestMethod]
+        [DataRow(0.0625d, -538)]
+        [DataRow(0.25d, -512)]
+        [DataRow(0.75d, -538)]
+        [DataRow(0.75d, -1074)]
+        [DataRow(1.75d, -537)]
+        public void BesselNonHalfOrderAtTinyArgumentTest(double order, int exponent) {
+            ddouble x = double.ScaleB(1d, exponent);
+            ddouble power = ddouble.Pow2((exponent - 1d) * order);
+            ddouble positive = power / ddouble.Gamma(1d + order);
+            ddouble negative = 1d / (power * ddouble.Gamma(1d - order));
+            (ddouble sin, ddouble cos) = ddouble.SinCosPi(order);
+            const double tolerance = 3e-29;
+
+            // Use the leading J and I terms in the defining connection formulas for Y and K.
+            PrecisionAssert.AlmostEqual(positive, ddouble.BesselJ(order, x), tolerance);
+            PrecisionAssert.AlmostEqual(negative, ddouble.BesselJ(-order, x), tolerance);
+            PrecisionAssert.AlmostEqual(positive, ddouble.BesselI(order, x, scale: true), tolerance);
+            PrecisionAssert.AlmostEqual(negative, ddouble.BesselI(-order, x), tolerance);
+            PrecisionAssert.AlmostEqual((cos * positive - negative) / sin, ddouble.BesselY(order, x), tolerance);
+            PrecisionAssert.AlmostEqual((positive - cos * negative) / sin, ddouble.BesselY(-order, x), tolerance);
+            PrecisionAssert.AlmostEqual(ddouble.Pi * (negative - positive) / (2d * sin),
+                                        ddouble.BesselK(-order, x, scale: true), tolerance);
+        }
+
+        [TestMethod]
+        [DataRow(-538)]
+        [DataRow(-1024)]
+        public void BesselIntegerOrdersAtTinyPositiveArgumentTest(int exponent) {
+            ddouble x = double.ScaleB(1d, exponent);
+            ddouble y0 = 2d * ddouble.RcpPi * ((exponent - 1d) * ddouble.Ln2 + ddouble.EulerGamma);
+            ddouble y1 = ddouble.Ldexp(-2d * ddouble.RcpPi, -exponent);
+
+            Assert.AreEqual(ddouble.One, ddouble.BesselJ(0, x));
+            Assert.AreEqual(1d - x, ddouble.BesselI(0, x, scale: true));
+            Assert.AreEqual(ddouble.Ldexp(x, -1), ddouble.BesselJ(1, x));
+            Assert.AreEqual(-ddouble.Ldexp(x, -1), ddouble.BesselJ(-1, x));
+            Assert.AreEqual(ddouble.Ldexp(x, -1), ddouble.BesselI(-1, x));
+            PrecisionAssert.AlmostEqual(y0, ddouble.BesselY(0, x), 2e-30);
+            PrecisionAssert.AlmostEqual(y1, ddouble.BesselY(1, x), 2e-30);
+            PrecisionAssert.IsNegativeInfinity(ddouble.BesselY(17, x));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(17, x));
+        }
+
+        [TestMethod]
+        [DataRow(1, 0d, 1d)]
+        [DataRow(3, 1d, 2d)]
+        [DataRow(5, 2d, 3d)]
+        public void BesselFirstOrderOnSubnormalMidpointsTest(int units, double expected_j, double expected_i) {
+            ddouble x = units * double.Epsilon;
+            Assert.AreEqual((ddouble)(expected_j * double.Epsilon), ddouble.BesselJ(1, x));
+            Assert.AreEqual((ddouble)(-expected_j * double.Epsilon), ddouble.BesselJ(-1d, x));
+            Assert.AreEqual((ddouble)(expected_i * double.Epsilon), ddouble.BesselI(1, x));
+            Assert.AreEqual((ddouble)(expected_i * double.Epsilon), ddouble.BesselI(-1d, x));
+            Assert.AreEqual((ddouble)(expected_j * double.Epsilon), ddouble.BesselI(-1d, x, scale: true));
+        }
+
+        [TestMethod]
+        public void BesselTinyArgumentRetainsReflectedIntegerOffsetTest() {
+            ddouble x = double.ScaleB(1d, -538);
+            ddouble offset = double.Epsilon;
+            ddouble singular = ddouble.Ldexp(offset, 539), regular = x / 2d;
+            ddouble above = new ddouble(-1d, double.Epsilon), below = new ddouble(-1d, -double.Epsilon);
+
+            PrecisionAssert.AlmostEqual(singular - regular, ddouble.BesselJ(above, x), 2e-30);
+            PrecisionAssert.AlmostEqual(-singular - regular, ddouble.BesselJ(below, x), 2e-30);
+            PrecisionAssert.AlmostEqual(singular + regular, ddouble.BesselI(above, x, scale: true), 2e-30);
+            PrecisionAssert.AlmostEqual(-singular + regular, ddouble.BesselI(below, x), 2e-30);
+        }
+
+        [TestMethod]
+        public void BesselYTinyArgumentRetainsReflectedHalfIntegerOffsetTest() {
+            ddouble x = double.Epsilon;
+            ddouble regular = ddouble.Sqrt(2d / ddouble.Pi) * ddouble.Sqrt(x);
+            ddouble above = new ddouble(-0.5d, double.Epsilon), below = new ddouble(-0.5d, -double.Epsilon);
+
+            PrecisionAssert.AlmostEqual((1d - ddouble.Pi) * regular, ddouble.BesselY(above, x), 2e-30);
+            PrecisionAssert.AlmostEqual((1d + ddouble.Pi) * regular, ddouble.BesselY(below, x), 2e-30);
         }
 
         [TestMethod]

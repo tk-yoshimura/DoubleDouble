@@ -18,8 +18,12 @@ namespace DoubleDouble {
                 return PositiveInfinity;
             }
 
-            if (x == 0d || nu < MinNu) {
+            if (x == 0d || IsZero(nu)) {
                 return 0d;
+            }
+
+            if (nu <= SmallShapeThreshold) {
+                return InverseIncompleteGammaUtil.SmallShapeUpper(nu, 1d - x);
             }
 
             return InverseIncompleteGammaUtil.Kernel(nu, x, Log(x), Log1p(-x));
@@ -41,8 +45,12 @@ namespace DoubleDouble {
                 return PositiveInfinity;
             }
 
-            if (x == 1d || nu < MinNu) {
+            if (x == 1d || IsZero(nu)) {
                 return 0d;
+            }
+
+            if (nu <= SmallShapeThreshold) {
+                return InverseIncompleteGammaUtil.SmallShapeUpper(nu, x);
             }
 
             return InverseIncompleteGammaUtil.Kernel(nu, 1d - x, Log1p(-x), Log(x));
@@ -51,6 +59,53 @@ namespace DoubleDouble {
 
         internal static class InverseIncompleteGammaUtil {
             const int RootFindMaxIter = 32;
+
+            public static ddouble SmallShapeUpper(ddouble nu, ddouble p) {
+                ddouble gamma_ratio = SmallShapeIncompleteGamma.LogGammaRatio(nu);
+                (int p_exponent, ddouble p_fraction) = Frexp(p);
+                (int nu_exponent, ddouble nu_fraction) = Frexp(nu);
+                ddouble ratio_fraction = p_fraction / nu_fraction;
+                int ratio_exponent = p_exponent - nu_exponent;
+                ddouble target = ratio_exponent * Ln2 + Log(ratio_fraction);
+
+                // Quantiles at or below half the least positive subnormal round to zero.
+                ddouble lo = -1075d * Ln2;
+                if (target >= SmallShapeIncompleteGamma.LogUpperTail(nu, lo, gamma_ratio).log_ratio) {
+                    return 0d;
+                }
+
+                // For x >= 1, Q(nu,x)/nu <= exp(-x)/Gamma(1 + nu).
+                ddouble hi = Log(Max(1d, 1d - target - nu * gamma_ratio));
+                ddouble log_x = target >= SmallShapeIncompleteGamma.LogUpperTail(nu, 0d, gamma_ratio).log_ratio
+                    ? gamma_ratio - Ldexp(ratio_fraction, ratio_exponent)
+                    : Log(Max(1d, -target - Log(Max(1d, -target))));
+                log_x = Clamp(log_x, lo, hi);
+
+                for (int i = 0; i < 128; i++) {
+                    (ddouble value, ddouble slope) = SmallShapeIncompleteGamma.LogUpperTail(nu, log_x, gamma_ratio);
+                    ddouble error = value - target;
+                    ddouble next = log_x + error / slope;
+                    if (next == log_x) {
+                        break;
+                    }
+
+                    if (error > 0d) {
+                        lo = log_x;
+                    }
+                    else {
+                        hi = log_x;
+                    }
+                    if (!(next > lo && next < hi)) {
+                        next = Ldexp(lo + hi, -1);
+                    }
+                    if (next == log_x) {
+                        break;
+                    }
+                    log_x = next;
+                }
+
+                return Max(double.Epsilon, Pow2(log_x * LbE));
+            }
 
             public static ddouble Kernel(ddouble nu, ddouble p, ddouble lnp_lower, ddouble lnp_upper) {
                 double p5 = InverseIncompleteGammaP5RoughApprox(nu.hi);

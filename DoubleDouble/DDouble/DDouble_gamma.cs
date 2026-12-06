@@ -144,22 +144,8 @@ namespace DoubleDouble {
 
             if (x < 1.5d) {
                 ddouble v = x - 1d;
-
-                ReadOnlyCollection<(ddouble c, ddouble d)> table = Consts.LogGamma.PadeTables[0];
-
-                (ddouble sc, ddouble sd) = table[0];
-                for (int i = 1; i < table.Count; i++) {
-                    (ddouble c, ddouble d) = table[i];
-
-                    sc = sc * v + c;
-                    sd = sd * v + d;
-                }
-
-                Debug.Assert(sd > 0.5d, $"[LogGamma x={x}] Too small pade denom!!");
-
-                ddouble y = sc * v / sd;
-
-                return y;
+                (ddouble c, ddouble d) = LogGammaNearOnePade(v);
+                return c * v / d;
             }
 
             if (x < 2d) {
@@ -210,6 +196,19 @@ namespace DoubleDouble {
 
                 return y;
             }
+        }
+
+        private static (ddouble c, ddouble d) LogGammaNearOnePade(ddouble v) {
+            ReadOnlyCollection<(ddouble c, ddouble d)> table = Consts.LogGamma.PadeTables[0];
+            (ddouble sc, ddouble sd) = table[0];
+            for (int i = 1; i < table.Count; i++) {
+                (ddouble c, ddouble d) = table[i];
+                sc = sc * v + c;
+                sd = sd * v + d;
+            }
+
+            Debug.Assert(sd > 0.5d, $"[LogGamma x={1d + v}] Too small pade denom!!");
+            return (sc, sd);
         }
 
         public static ddouble Digamma(ddouble x) {

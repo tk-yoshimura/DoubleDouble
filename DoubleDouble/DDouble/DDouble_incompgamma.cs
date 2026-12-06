@@ -80,12 +80,16 @@ namespace DoubleDouble {
                 return NaN;
             }
 
-            if (nu < MinNu) {
-                return IsZero(x) ? 0d : 1d;
+            if (IsZero(x)) {
+                return 0d;
             }
 
-            if (x > (double)nu * SaturationSlope + SaturationBias) {
+            if (IsZero(nu) || x > (double)nu * SaturationSlope + SaturationBias) {
                 return 1d;
+            }
+
+            if (nu <= SmallShapeThreshold) {
+                return 1d - SmallShapeIncompleteGamma.Upper(nu, x);
             }
 
             if (x < (double)nu + ULBias) {
@@ -116,12 +120,16 @@ namespace DoubleDouble {
                 return NaN;
             }
 
-            if (nu < MinNu) {
-                return IsZero(x) ? 1d : 0d;
+            if (IsZero(x)) {
+                return 1d;
             }
 
-            if (x > (double)nu * SaturationSlope + SaturationBias) {
+            if (IsZero(nu) || x > (double)nu * SaturationSlope + SaturationBias) {
                 return 0d;
+            }
+
+            if (nu <= SmallShapeThreshold) {
+                return SmallShapeIncompleteGamma.Upper(nu, x);
             }
 
             if (x < (double)nu + ULBias) {
@@ -143,7 +151,7 @@ namespace DoubleDouble {
         internal static partial class Consts {
             internal static class IncompleteGamma {
                 public const int EpsExponent = -105;
-                public const double MinNu = 1d / 1024;
+                public const double SmallShapeThreshold = 1d / 1024;
                 public const double MaxNu = Consts.Gamma.ExtremeLarge;
                 public const double MaxNuRegularized = 8192d;
                 public const double ULBias = 0.125d;
@@ -151,6 +159,63 @@ namespace DoubleDouble {
 
                 public const double SaturationBias = 2048d;
                 public const double SaturationSlope = 1.25d;
+            }
+        }
+
+        private static class SmallShapeIncompleteGamma {
+            public static ddouble LogGammaRatio(ddouble nu) {
+                (ddouble c, ddouble d) = LogGammaNearOnePade(nu);
+                return c / d;
+            }
+
+            public static ddouble Upper(ddouble nu, ddouble x) {
+                ddouble log_term = Log(x) - LogGammaRatio(nu);
+                (int exponent, ddouble fraction) = Frexp(nu);
+                if (x <= 1d) {
+                    return Ldexp(fraction * UpperTailRatio(nu, x, log_term), exponent);
+                }
+
+                ddouble f = UpperIncompleteGammaCFrac.Value(nu, x);
+                ddouble log2_prefactor = (nu * log_term - x) * LbE;
+                int shift = (int)Floor(log2_prefactor);
+                return Ldexp((fraction / f) * Pow2(log2_prefactor - shift), exponent + shift);
+            }
+
+            public static (ddouble log_ratio, ddouble minus_slope) LogUpperTail(ddouble nu, ddouble log_x, ddouble log_gamma_ratio) {
+                ddouble x = Pow2(log_x * LbE);
+                ddouble log_term = log_x - log_gamma_ratio;
+                ddouble log_prefactor = nu * log_term - x;
+                if (log_x <= 0d) {
+                    ddouble ratio = UpperTailRatio(nu, x, log_term);
+                    return (Log(ratio), Exp(log_prefactor) / ratio);
+                }
+
+                ddouble f = UpperIncompleteGammaCFrac.Value(nu, x);
+                return (log_prefactor - Log(f), f);
+            }
+
+            // Evaluate Q(nu,x)/nu from P(nu,x) = exp(nu * log_term) * (1 + nu * sum).
+            // Factoring nu out before subtraction preserves the upper tail for tiny shapes.
+            private static ddouble UpperTailRatio(ddouble nu, ddouble x, ddouble log_term) {
+                ddouble term = 1d, sum = 0d;
+                for (int k = 1; k <= 64; k++) {
+                    term *= -x / k;
+                    ddouble next = sum + term / (nu + k);
+                    if (next == sum) {
+                        break;
+                    }
+                    sum = next;
+                }
+
+                ddouble correction = nu * sum;
+                ddouble log_series = ILogB(correction) < -64
+                    ? sum * (1d - Ldexp(correction, -1))
+                    : Log1p(correction) / nu;
+                ddouble log_p_ratio = log_term + log_series;
+                ddouble log_p = nu * log_p_ratio;
+                ddouble expm1_ratio = ILogB(log_p) < -64 ? 1d + Ldexp(log_p, -1) : Expm1(log_p) / log_p;
+
+                return -log_p_ratio * expm1_ratio;
             }
         }
 

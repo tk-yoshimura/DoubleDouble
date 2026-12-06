@@ -18,14 +18,11 @@ namespace DoubleDouble {
                 );
             }
 
-            int m_exponent = ILogB(m);
-            if (e == 1d && m_exponent <= -160) {
-                // E - sin(E) = E^3 / 6 to working precision in this range.
-                ddouble y = Cbrt(6d * m);
-                return centered ? y - m : y;
+            if (KeplerEUtil.NearOneE.UseSeries(m, e)) {
+                return KeplerEUtil.NearOneE.Value(m, e, centered);
             }
 
-            if (m_exponent < -1000) {
+            if (ILogB(m) < -1000) {
                 return KeplerE(double.ScaleB(1, -1000), e, centered) * Ldexp(m, 1000);
             }
 
@@ -76,7 +73,7 @@ namespace DoubleDouble {
 
                     ddouble m_pi = m * Pi;
 
-                    if (ILogB(m) > -32 || ILogB(e - 1d) > -16) {
+                    if (!NearOneE.UseSeries(m_pi, e)) {
                         double ed = double.Min(1d, e.Hi);
                         double xd = InitValue(m.Hi, ed);
 
@@ -97,10 +94,7 @@ namespace DoubleDouble {
                         return x;
                     }
                     else {
-                        ddouble x = NearZero(m, e);
-                        (x, bool convergenced) = PadeNewton(x, m_pi, e, max_iters: 16);
-
-                        return x;
+                        return NearOneE.Value(m_pi, e) * RcpPi;
                     }
                 }
 
@@ -130,13 +124,6 @@ namespace DoubleDouble {
                     x -= dx;
 
                     return x;
-                }
-
-                public static ddouble NearZero(ddouble m, ddouble e) {
-                    Debug.Assert(ILogB(m) <= -32, nameof(m));
-                    Debug.Assert(ILogB(e - 1d) <= -16, nameof(e));
-
-                    return NearOneE.Value(m * Pi, e);
                 }
 
                 public static (double x, bool convergenced) TrigonIter(double x, double m, double e) {
@@ -188,48 +175,6 @@ namespace DoubleDouble {
 
                     return (x, convergenced);
                 }
-
-                public static (ddouble x, bool convergenced) PadeNewton(ddouble x, ddouble m, ddouble e, int max_iters) {
-                    ddouble r0 = 2520d + e * 5880d, r2 = 60d + e * 360d, r4 = e * 11d;
-                    ddouble s1 = 20d * (126d + e * (168d + e * -294d)), s3 = 20d * (3d + e * (36d + e * 31d));
-
-                    (ddouble f, ddouble g) pade(ddouble x, ddouble e) {
-                        ddouble x2 = x * x;
-
-                        ddouble r = r0 + x2 * (r2 + x2 * r4);
-                        ddouble gr = x * (Ldexp(r2, 1) + x2 * Ldexp(r4, 2));
-
-                        ddouble s = x * (s1 + x2 * s3);
-                        ddouble gs = s1 + x2 * (s3 * 3d);
-
-                        return (s / r, (gs * r - s * gr) / (r * r));
-                    }
-
-                    bool convergenced = false;
-
-                    for (int i = 0; i < max_iters && !convergenced; i++) {
-                        ddouble x_pi = x * Pi;
-                        (ddouble f, ddouble g) = pade(x_pi, e);
-
-                        ddouble delta = f - m;
-                        if (double.Abs(delta.Hi) <= m.Hi * 1e-31) {
-                            return (x, convergenced: true);
-                        }
-
-                        const double eps = 1e-100;
-
-                        ddouble dx = delta / (g * Pi + eps);
-
-                        if (!IsFinite(dx)) {
-                            return (x, convergenced: true);
-                        }
-
-                        convergenced = double.Abs(dx.Hi) <= double.Abs(x.Hi) * 1e-31;
-                        x = Max(0d, x - dx);
-                    }
-
-                    return (x, convergenced);
-                }
             }
 
             public static class Hyperbolic {
@@ -243,7 +188,7 @@ namespace DoubleDouble {
                         return (1d + Log2(m) - Log2(e)) * Ln2;
                     }
 
-                    if (ILogB(m) > -32 || ILogB(1d - e) > -16) {
+                    if (!NearOneE.UseSeries(m, e)) {
                         double md = m.Hi, ed = double.Max(1d, e.Hi);
                         double xd = InitValue(md, ed);
 
@@ -264,10 +209,7 @@ namespace DoubleDouble {
                         return x;
                     }
                     else {
-                        ddouble x = InitValue(m, e);
-                        (x, bool convergenced) = PadeNewton(x, m, e, max_iters: 16);
-
-                        return x;
+                        return NearOneE.Value(m, e);
                     }
                 }
 
@@ -289,13 +231,6 @@ namespace DoubleDouble {
                     x = x * double.Min(1, u) + v * double.Max(0, 1 - u);
 
                     return x;
-                }
-
-                public static ddouble InitValue(ddouble m, ddouble e) {
-                    Debug.Assert(ILogB(m) <= -32, nameof(m));
-                    Debug.Assert(ILogB(1d - e) <= -16, nameof(e));
-
-                    return NearOneE.Value(m, e);
                 }
 
                 public static (double x, bool convergenced) HyperbolicIter(double x, double m, double e) {
@@ -345,47 +280,6 @@ namespace DoubleDouble {
 
                     return (x, convergenced);
                 }
-
-                public static (ddouble x, bool convergenced) PadeNewton(ddouble x, ddouble m, ddouble e, int max_iters) {
-                    ddouble r0 = 2520d + e * 5880d, r2 = -60d + e * -360d, r4 = e * 11d;
-                    ddouble s1 = 20d * (-126d + e * (-168d + e * 294d)), s3 = 20d * (3d + e * (36d + e * 31d));
-
-                    (ddouble f, ddouble g) pade(ddouble x, ddouble e) {
-                        ddouble x2 = x * x;
-
-                        ddouble r = r0 + x2 * (r2 + x2 * r4);
-                        ddouble gr = x * (Ldexp(r2, 1) + x2 * Ldexp(r4, 2));
-
-                        ddouble s = x * (s1 + x2 * s3);
-                        ddouble gs = s1 + x2 * (s3 * 3d);
-
-                        return (s / r, (gs * r - s * gr) / (r * r));
-                    }
-
-                    bool convergenced = false;
-
-                    for (int i = 0; i < max_iters && !convergenced; i++) {
-                        (ddouble f, ddouble g) = pade(x, e);
-
-                        ddouble delta = f - m;
-                        if (double.Abs(delta.Hi) <= m.Hi * 1e-31) {
-                            return (x, convergenced: true);
-                        }
-
-                        const double eps = 1e-100;
-
-                        ddouble dx = delta / (g + eps);
-
-                        if (!IsFinite(dx)) {
-                            return (x, convergenced: true);
-                        }
-
-                        convergenced = double.Abs(dx.Hi) <= double.Abs(x.Hi) * 1e-31;
-                        x = Max(0d, x - dx);
-                    }
-
-                    return (x, convergenced);
-                }
             }
 
             public static class RootFind {
@@ -431,12 +325,81 @@ namespace DoubleDouble {
             }
 
             public static class NearOneE {
-                public static ddouble Value(ddouble m, ddouble e) {
-                    ddouble s = Cbrt(6d * m), s2 = s * s;
+                private static readonly double MaxMeanAnomaly = double.ScaleB(1d, -29);
 
-                    ddouble x = s * (155232000d + s2 * (2587200d + s2 * (110880d + s2 * (6160d + s2 * 387d)))) / 155232000d;
+                public static bool UseSeries(ddouble m, ddouble e) =>
+                    m <= MaxMeanAnomaly && ILogB(e - 1d) <= -16;
 
-                    return x;
+                public static ddouble Value(ddouble m, ddouble e, bool centered = false) {
+                    if (IsZero(m)) {
+                        return m;
+                    }
+
+                    ddouble offset = Abs(e - 1d);
+                    (int mean_exponent, ddouble mean) = Frexp(m);
+                    int cubic_exponent = (mean_exponent - 2) / 3; // Floor division for negative exponents.
+                    int linear_exponent = IsZero(offset) ? int.MaxValue : mean_exponent - ILogB(offset);
+                    int exponent = int.Min(linear_exponent, cubic_exponent);
+
+                    // Solve for the anomaly in units of 2^exponent. The dominant coefficient stays order one.
+                    ddouble linear = Ldexp(offset, exponent - mean_exponent);
+                    ddouble cubic = Ldexp(e, 3 * exponent - mean_exponent) / 6d;
+                    bool linear_dominates = linear_exponent <= cubic_exponent;
+                    ddouble x = linear_dominates ? mean / linear : Cbrt(mean / cubic);
+
+                    if (!linear_dominates || ILogB(cubic) >= -108) {
+                        // Twice the initial estimate brackets the root, including the elliptic series correction.
+                        ddouble lo = 0d, hi = Ldexp(x, 1);
+                        bool hyperbolic = e > 1d;
+                        for (int i = 0; i < 64; i++) {
+                            ddouble square = Square(x);
+                            ddouble t = Ldexp(square, 2 * exponent);
+                            (ddouble series, ddouble derivative) = CubicSeries(hyperbolic ? t : -t);
+                            ddouble cubic_square = cubic * square;
+                            ddouble residual = x * (linear + cubic_square * series) - mean;
+                            if (Abs(residual) <= mean * 5e-32d) {
+                                break;
+                            }
+
+                            if (residual > 0d) {
+                                hi = x;
+                            }
+                            else {
+                                lo = x;
+                            }
+
+                            ddouble next = x - residual / (linear + cubic_square * derivative);
+                            if (next == x) {
+                                break;
+                            }
+                            if (!(next > lo && next < hi)) {
+                                next = Ldexp(lo + hi, -1);
+                            }
+                            if (next == lo || next == hi) {
+                                break;
+                            }
+
+                            x = next;
+                        }
+                    }
+
+                    return Ldexp(centered ? x - Ldexp(m, -exponent) : x, exponent);
+                }
+
+                private static (ddouble value, ddouble derivative) CubicSeries(ddouble t) {
+                    ddouble term = 1d, value = 1d, derivative = 3d;
+                    if (ILogB(t) < -106) {
+                        return (value, derivative);
+                    }
+
+                    // The cubic is factored out. Use the sine or sinh Taylor coefficients through x^15.
+                    for (int n = 5; n <= 15; n += 2) {
+                        term *= t / (n * (n - 1));
+                        value += term;
+                        derivative += n * term;
+                    }
+
+                    return (value, derivative);
                 }
             }
         }

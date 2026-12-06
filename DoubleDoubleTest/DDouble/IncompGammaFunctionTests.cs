@@ -3350,9 +3350,91 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(-9, 1d, "4.2934016457617050459582369904599032861117389e-4")]
+        [DataRow(-10, 1d, "2.1445615122533392268470407272674421028610454e-4")]
+        [DataRow(-11, 1d, "1.0717457470309427263483964399859919902705357e-4")]
+        [DataRow(-11, 0.125d, "7.9254253672597640494650771766766185706908038e-4")]
+        [DataRow(-11, 1.25d, "7.1532519893923686476056140455455802808642435e-5")]
+        [DataRow(-20, 0.5d, "5.3384196716751474420007115129015805682489580e-7")]
+        [DataRow(-40, 2d, "4.4474755403035117011892945672321812337853996e-14")]
+        public void IncompleteGammaRegularizedBelowShapeCutoffTest(int exponent, double x, string expected) {
+            ddouble nu = double.ScaleB(1d, exponent), q = expected;
+
+            // Independent references from the lower-gamma series and the Taylor series for log Gamma(1 + nu).
+            PrecisionAssert.AlmostEqual(q, ddouble.UpperIncompleteGammaRegularized(nu, x), 3e-29);
+            PrecisionAssert.AlmostEqual(1d - q, ddouble.LowerIncompleteGammaRegularized(nu, x), 3e-29);
+            PrecisionAssert.AlmostEqual(x, ddouble.InverseUpperIncompleteGamma(nu, q), 3e-28);
+            // Rounding 1 - q loses absolute precision of order 2^-106 before the inverse.
+            PrecisionAssert.AlmostEqual(x, ddouble.InverseLowerIncompleteGamma(nu, 1d - q), 3e-30 / (double)q);
+        }
+
+        [TestMethod]
+        [DataRow(-100, 3e-29)]
+        [DataRow(-1000, 2e-21)]
+        public void IncompleteGammaRegularizedTinyShapeLimitTest(int exponent, double tolerance) {
+            ddouble nu = double.ScaleB(1d, exponent);
+            ddouble expected_ratio = "0.5597735947761608117467959393150852352268"; // E1(1/2)
+            ddouble expected_q = ddouble.Ldexp(expected_ratio, exponent);
+            ddouble q = ddouble.UpperIncompleteGammaRegularized(nu, 0.5d);
+
+            PrecisionAssert.AlmostEqual(expected_ratio, ddouble.Ldexp(q, -exponent), tolerance);
+            PrecisionAssert.AlmostEqual(0.5d, ddouble.InverseUpperIncompleteGamma(nu, expected_q), tolerance);
+        }
+
+        [TestMethod]
+        public void IncompleteGammaRegularizedWithMinimumPositiveShapeTest() {
+            ddouble nu = double.Epsilon;
+            ddouble quantile = "0.2647370104515431594619270108552172691209"; // E1(x) = 1.
+
+            Assert.AreEqual(nu, ddouble.UpperIncompleteGammaRegularized(nu, 0.5d));
+            Assert.AreEqual(1d - nu, ddouble.LowerIncompleteGammaRegularized(nu, 0.5d));
+            PrecisionAssert.IsPlusZero(ddouble.UpperIncompleteGammaRegularized(nu, 1d));
+            PrecisionAssert.AlmostEqual(quantile, ddouble.InverseUpperIncompleteGamma(nu, nu), 3e-29);
+            PrecisionAssert.AlmostEqual(quantile, ddouble.InverseLowerIncompleteGamma(nu, 1d - nu), 3e-29);
+        }
+
+        [TestMethod]
+        public void IncompleteGammaSmallShapeInverseRoundingBoundariesTest() {
+            ddouble nu = double.ScaleB(1d, -11);
+            ddouble quantile = "730.2242363591688415839532742196847706873";
+            ddouble min_x = double.Epsilon;
+            ddouble q = "0.30456274080357781249356537970602753639";
+
+            // The large quantile is from the upper-gamma asymptotic expansion at Q = 2^-1074.
+            Assert.AreEqual(min_x, ddouble.UpperIncompleteGammaRegularized(nu, quantile));
+            PrecisionAssert.AlmostEqual(quantile, ddouble.InverseUpperIncompleteGamma(nu, min_x), 3e-29);
+            PrecisionAssert.AlmostEqual(q, ddouble.UpperIncompleteGammaRegularized(nu, min_x), 3e-29);
+            Assert.AreEqual(min_x, ddouble.InverseUpperIncompleteGamma(nu, q));
+            Assert.AreEqual(min_x, ddouble.InverseLowerIncompleteGamma(nu, 1d - q));
+
+            // At half the least positive subnormal, halving x multiplies the lower tail by 2^-nu.
+            ddouble midpoint_q = 1d - ddouble.Pow2(-nu) * (1d - q);
+            Assert.AreEqual(min_x, ddouble.InverseUpperIncompleteGamma(nu, midpoint_q - 1e-8d));
+            PrecisionAssert.IsPlusZero(ddouble.InverseUpperIncompleteGamma(nu, midpoint_q + 1e-8d));
+        }
+
+        [TestMethod]
+        [DataRow(0d)]
+        [DataRow(1d / 2048)]
+        public void IncompleteGammaRegularizedSmallShapeEndpointsTest(double nu) {
+            PrecisionAssert.IsPlusZero(ddouble.LowerIncompleteGammaRegularized(nu, 0d));
+            Assert.AreEqual(ddouble.One, ddouble.UpperIncompleteGammaRegularized(nu, 0d));
+            Assert.AreEqual(ddouble.One, ddouble.LowerIncompleteGammaRegularized(nu, double.PositiveInfinity));
+            PrecisionAssert.IsPlusZero(ddouble.UpperIncompleteGammaRegularized(nu, double.PositiveInfinity));
+            PrecisionAssert.IsPlusZero(ddouble.InverseLowerIncompleteGamma(nu, 0d));
+            PrecisionAssert.IsPositiveInfinity(ddouble.InverseLowerIncompleteGamma(nu, 1d));
+            PrecisionAssert.IsPositiveInfinity(ddouble.InverseUpperIncompleteGamma(nu, 0d));
+            PrecisionAssert.IsPlusZero(ddouble.InverseUpperIncompleteGamma(nu, 1d));
+            if (nu == 0d) {
+                Assert.AreEqual(ddouble.One, ddouble.LowerIncompleteGammaRegularized(nu, 1d));
+                PrecisionAssert.IsPlusZero(ddouble.UpperIncompleteGammaRegularized(nu, 1d));
+                PrecisionAssert.IsPlusZero(ddouble.InverseLowerIncompleteGamma(nu, 0.5d));
+                PrecisionAssert.IsPlusZero(ddouble.InverseUpperIncompleteGamma(nu, 0.5d));
+            }
+        }
+
+        [TestMethod]
         public void IncompleteGammaAbnormalTest() {
-            //TODO CHECK At nu = 2^-11, Q(nu, 1) and its inverse at p = 1.0717457470309427e-4 return zero.
-            // The unregularized upper integral divided by Gamma(nu) gives that probability at x = 1.
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.LowerIncompleteGamma(172, 1));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.UpperIncompleteGamma(172, 1));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.LowerIncompleteGammaRegularized(8193, 1));

@@ -15,6 +15,10 @@ namespace DoubleDouble {
                 return NaN;
             }
 
+            if (SmallArgument.UseLeadingTerms(x)) {
+                return SmallArgument.BesselJ(n, x);
+            }
+
             if (UseRecurrence(n)) {
                 return Recurrence.BesselJ(n, x);
             }
@@ -35,6 +39,10 @@ namespace DoubleDouble {
 
             if (IsNegative(x) || IsNaN(x)) {
                 return NaN;
+            }
+
+            if (SmallArgument.UseLeadingTerms(x)) {
+                return SmallArgument.BesselJ(nu, x);
             }
 
             if (UseRecurrence(nu)) {
@@ -59,6 +67,10 @@ namespace DoubleDouble {
                 return NaN;
             }
 
+            if (SmallArgument.UseLeadingTerms(x)) {
+                return SmallArgument.BesselY(n, x);
+            }
+
             if (UseRecurrence(n)) {
                 return Recurrence.BesselY(n, x);
             }
@@ -79,6 +91,10 @@ namespace DoubleDouble {
 
             if (IsNegative(x) || IsNaN(x)) {
                 return NaN;
+            }
+
+            if (SmallArgument.UseLeadingTerms(x)) {
+                return SmallArgument.BesselY(nu, x);
             }
 
             if (UseRecurrence(nu)) {
@@ -105,6 +121,10 @@ namespace DoubleDouble {
                 return NaN;
             }
 
+            if (SmallArgument.UseLeadingTerms(x)) {
+                return SmallArgument.BesselI(n, x, scale);
+            }
+
             if (IsZero(x)) {
                 return n == 0 ? 1d : 0d;
             }
@@ -126,6 +146,10 @@ namespace DoubleDouble {
 
             if (IsNegative(x) || IsNaN(x)) {
                 return NaN;
+            }
+
+            if (SmallArgument.UseLeadingTerms(x)) {
+                return SmallArgument.BesselI(nu, x, scale);
             }
 
             if (IsZero(x)) {
@@ -158,6 +182,10 @@ namespace DoubleDouble {
                 return NaN;
             }
 
+            if (SmallArgument.UseLeadingTerms(x)) {
+                return SmallArgument.BesselK(n, x, scale);
+            }
+
             if (IsZero(x)) {
                 return PositiveInfinity;
             }
@@ -184,6 +212,10 @@ namespace DoubleDouble {
 
             if (IsNegative(x) || IsNaN(x)) {
                 return NaN;
+            }
+
+            if (SmallArgument.UseLeadingTerms(x)) {
+                return SmallArgument.BesselK(nu, x, scale);
             }
 
             if (IsZero(x)) {
@@ -258,6 +290,120 @@ namespace DoubleDouble {
                     n = (int)Round(nu);
 
                     return ILogB(nu - n) < EpsExponent;
+                }
+
+                public static class SmallArgument {
+                    private static readonly double SquareUnderflowThreshold = double.ScaleB(1d, -537);
+                    private static readonly double SubnormalFirstOrderThreshold = double.ScaleB(1d, -1021);
+
+                    public static bool UseLeadingTerms(ddouble x) => x > 0d && x <= SquareUnderflowThreshold;
+
+                    public static ddouble BesselJ(ddouble nu, ddouble x) => FirstKind(nu, x, modified: false, scale: false);
+
+                    public static ddouble BesselI(ddouble nu, ddouble x, bool scale) {
+                        ddouble y = FirstKind(nu, x, modified: true, scale: scale);
+                        return scale ? y * (1d - x) : y;
+                    }
+
+                    private static ddouble FirstKind(ddouble nu, ddouble x, bool modified, bool scale) {
+                        if (Abs(nu) == 1d && x < SubnormalFirstOrderThreshold) {
+                            // The first correction at a midpoint raises unscaled I1 and lowers J1 and scaled I1.
+                            long units = (long)double.ScaleB(x.Hi, BinaryRounding.UnitExponent)
+                                       + (long)double.ScaleB(x.Lo, BinaryRounding.UnitExponent);
+                            long half_units = units / 2 + (modified && !scale ? (units & 1L) : 0L);
+                            ddouble value = double.ScaleB(half_units, -BinaryRounding.UnitExponent);
+                            return !modified && nu < 0d ? -value : value;
+                        }
+
+                        if (nu > -0.5d) {
+                            return FirstKindLeadingTerm(nu, x);
+                        }
+
+                        ddouble order = -nu;
+                        ddouble regular = FirstKindLeadingTerm(order, x);
+                        if (!modified) {
+                            regular *= CosPi(order);
+                        }
+
+                        // Reflect the order, retaining the regular term when the sine coefficient is tiny.
+                        int n = (int)Round(order);
+                        ddouble offset = order - n;
+                        if (IsZero(offset)) {
+                            return regular;
+                        }
+
+                        ddouble factor = (n & 1) == 0 ? offset : -offset;
+                        return GammaPower(order, x, factor, Sinc(offset)) + regular;
+                    }
+
+                    public static ddouble BesselY(ddouble nu, ddouble x) {
+                        ddouble order = Abs(nu);
+                        if (order < 0.125d) {
+                            // The leading J and I terms coincide. Use the stable K series for their difference.
+                            return -Ldexp(RcpPi, 1) * BesselKLeadingTerm(order, x)
+                                   - TanPi(Ldexp(nu, -1)) * FirstKindLeadingTerm(nu, x);
+                        }
+                        if (nu >= 0d) {
+                            return GammaPower(order, x, -RcpPi, 1d);
+                        }
+
+                        ddouble regular = SinPi(order) * FirstKindLeadingTerm(order, x);
+
+                        // Factor the cosine into its distance from a half-integer before it can underflow.
+                        int n = (int)Round(order - 0.5d);
+                        ddouble offset = order - (n + 0.5d);
+                        if (IsZero(offset)) {
+                            return regular;
+                        }
+
+                        ddouble factor = (n & 1) == 0 ? offset : -offset;
+                        return GammaPower(order, x, factor, Sinc(offset)) + regular;
+                    }
+
+                    public static ddouble BesselK(ddouble nu, ddouble x, bool scale) {
+                        ddouble y = BesselKLeadingTerm(Abs(nu), x);
+                        return scale ? y * (1d + x) : y;
+                    }
+
+                    private static ddouble BesselKLeadingTerm(ddouble order, ddouble x) {
+                        if (order == 0d || order == 1d) {
+                            return PowerSeries.BesselK(order, x);
+                        }
+                        if (order < 0.125d) {
+                            return AmosPowerSeries.BesselK(order, x, scale: false);
+                        }
+
+                        return GammaPower(order, x, 0.5d, 1d);
+                    }
+
+                    private static ddouble FirstKindLeadingTerm(ddouble nu, ddouble x) =>
+                        ScaledPower(nu, x, RcpGamma(nu + 1d), 1d);
+
+                    private static ddouble GammaPower(ddouble order, ddouble x, ddouble factor, ddouble correction) {
+                        if (order > Consts.Gamma.FiniteLarge) {
+                            // Here the leading power overflows even with the smallest nonzero factor.
+                            return CopySign(PositiveInfinity, factor);
+                        }
+
+                        return ScaledPower(-order, x, factor, Gamma(order) * correction);
+                    }
+
+                    // Form the coefficients and the argument power before applying the final binary scale.
+                    private static ddouble ScaledPower(ddouble nu, ddouble x, ddouble factor, ddouble coefficient) {
+                        if (IsZero(factor)) {
+                            return factor;
+                        }
+
+                        (int x_exponent, ddouble x_fraction) = Frexp(x);
+                        (int factor_exponent, ddouble factor_fraction) = Frexp(factor);
+                        (int coefficient_exponent, ddouble coefficient_fraction) = Frexp(coefficient);
+                        ddouble power = nu * (x_exponent - 1);
+                        int exponent = (int)Floor(power);
+                        ddouble fraction = power - exponent + nu * Log2(x_fraction);
+                        ddouble significand = factor_fraction * coefficient_fraction * Pow2(fraction);
+
+                        return Ldexp(significand, exponent + factor_exponent + coefficient_exponent);
+                    }
                 }
 
                 public class PowerSeries {
