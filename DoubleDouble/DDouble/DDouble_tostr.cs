@@ -251,15 +251,21 @@ namespace DoubleDouble {
 
                 int shift = exponent - FloatSplitter.MantissaBits - MinBinaryExponent;
                 int offset = Math.Max(0, shift) / WordBits;
-                Int128 carry = shift < 0 ? mantissa >> -shift : (Int128)mantissa << (shift % WordBits);
-                if (component_sign != sign) {
-                    carry = -carry;
+                UInt128 remaining = shift < 0 ? mantissa >> -shift : (UInt128)mantissa << (shift % WordBits);
+                bool subtract = component_sign != sign;
+                while (!remaining.IsZero) {
+                    ulong word = units[offset];
+                    if (subtract) {
+                        units[offset] = unchecked(word - remaining.Lo);
+                        remaining = remaining.Hi + (word < remaining.Lo ? 1ul : 0ul);
+                    }
+                    else {
+                        UInt128 sum = (UInt128)word + remaining.Lo;
+                        units[offset] = sum.Lo;
+                        remaining = remaining.Hi + sum.Hi;
+                    }
+                    offset++;
                 }
-                do {
-                    carry += units[offset];
-                    units[offset++] = unchecked((ulong)carry);
-                    carry >>= WordBits;
-                } while (carry != 0);
             }
 
             private static void MultiplyPowerOfFive(Span<ulong> units, int power) {
@@ -282,9 +288,10 @@ namespace DoubleDouble {
             private static void Multiply(Span<ulong> units, ulong factor) {
                 ulong carry = 0;
                 for (int i = 0; i < units.Length; i++) {
-                    System.UInt128 product = (System.UInt128)units[i] * factor + carry;
-                    units[i] = unchecked((ulong)product);
-                    carry = (ulong)(product >> WordBits);
+                    ulong high = Math.BigMul(units[i], factor, out ulong low);
+                    UInt128 product = new UInt128(high, low) + carry;
+                    units[i] = product.Lo;
+                    carry = product.Hi;
                 }
                 Debug.Assert(carry == 0);
             }
