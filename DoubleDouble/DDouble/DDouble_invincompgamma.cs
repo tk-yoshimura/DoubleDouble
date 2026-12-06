@@ -108,6 +108,18 @@ namespace DoubleDouble {
             }
 
             public static ddouble Kernel(ddouble nu, ddouble p, ddouble lnp_lower, ddouble lnp_upper) {
+                if (lnp_lower.hi < -670d * nu.hi) {
+                    // For such small x, P(nu, x) = x^nu / Gamma(1 + nu) * (1 + O(x)).
+                    // Compute the significand before scaling so the quantile rounds only once in the subnormal range.
+                    (int p_exponent, ddouble p_significand) = Frexp(p);
+                    ddouble correction = Log2(p_significand) + LogGamma(1d + nu) * LbE;
+                    int scale = (int)double.Floor((p_exponent + correction.hi) / nu.hi);
+                    (ddouble exponent_part, ddouble exponent_error) = Multiply(nu, (double)scale);
+                    ddouble remainder = (p_exponent - exponent_part + correction - exponent_error) / nu;
+
+                    return Ldexp(Pow2(remainder), scale);
+                }
+
                 double p5 = InverseIncompleteGammaP5RoughApprox(nu.hi);
 
                 ddouble lngamma = LogGamma(nu), num1 = nu - 1d;

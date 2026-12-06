@@ -11,6 +11,10 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(-2)]
         [DataRow(-64)]
         [DataRow(-600)]
+        [DataRow(-966)]
+        [DataRow(-967)]
+        [DataRow(-1022)]
+        [DataRow(-1023)]
         [DataRow(-1074)]
         public void InverseIncompleteGammaShapeOneTest(int exponent) {
             ddouble tail = double.ScaleB(1d, exponent), complement = 1d - tail;
@@ -48,15 +52,19 @@ namespace DoubleDoubleTest.DDouble {
 
         [TestMethod]
         [DataRow(0.5d, 0d)]
+        [DataRow(0.75d, 0d)]
+        [DataRow(0.7978845608028653d, 0d)]
+        [DataRow(0.7978845608028655d, 1d)]
         [DataRow(0.875d, 1d)]
         [DataRow(1d, 1d)]
+        [DataRow(1.375d, 1d)]
+        [DataRow(1.5d, 2d)]
+        [DataRow(2d, 3d)]
         public void InverseIncompleteGammaShapeHalfSubnormalRoundingTest(double scaled_probability, double units) {
             ddouble p = double.ScaleB(scaled_probability, -537);
             ddouble expected = units * double.Epsilon;
 
             // P(1/2, x) = erf(sqrt(x)); its inverse starts with pi * p^2 / 4.
-            //TODO CHECK [0053] At p = 0.75 * 2^-537, the lower inverse at p and upper inverse at 1-p
-            // both return double.Epsilon. The leading inverse term is (9*pi/64) * double.Epsilon and rounds to +0.
             ddouble lower = ddouble.InverseLowerIncompleteGamma(0.5d, p);
             ddouble upper = ddouble.InverseUpperIncompleteGamma(0.5d, 1d - p);
             Assert.AreEqual(expected, lower);
@@ -65,6 +73,22 @@ namespace DoubleDoubleTest.DDouble {
                 PrecisionAssert.IsPlusZero(lower);
                 PrecisionAssert.IsPlusZero(upper);
             }
+        }
+
+        [TestMethod]
+        [DataRow(0.4375d, 0d)]
+        [DataRow(0.5625d, 1d)]
+        [DataRow(1.4375d, 1d)]
+        [DataRow(1.5625d, 2d)]
+        public void InverseIncompleteGammaShapeQuarterSubnormalRoundingTest(double unrounded_units, double rounded_units) {
+            ddouble gamma_five_quarters = "0.9064024770554770779826712889669180007488";
+            ddouble root = ddouble.Sqrt(ddouble.Sqrt(4d * unrounded_units));
+            ddouble p = ddouble.Ldexp(root / gamma_five_quarters, -269);
+            ddouble expected = rounded_units * double.Epsilon;
+
+            // For these quantiles, P(1/4, x) agrees with the fourth root of x divided by Gamma(5/4).
+            Assert.AreEqual(expected, ddouble.InverseLowerIncompleteGamma(0.25d, p));
+            Assert.AreEqual(expected, ddouble.InverseUpperIncompleteGamma(0.25d, 1d - p));
         }
 
         [TestMethod]
