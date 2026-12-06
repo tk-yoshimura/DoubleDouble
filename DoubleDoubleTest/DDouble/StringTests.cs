@@ -506,6 +506,17 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void ToStringRoundsAroundMaximumPrecisionMidpointTest() {
+            const string below = "1.0141204801825835211973625643008E31";
+            const string above = "1.0141204801825835211973625643009E31";
+            double hi = double.ScaleB(1d, 103);
+
+            Assert.AreEqual(below, new ddouble(hi, double.BitDecrement(0.5d)).ToString("E31"));
+            Assert.AreEqual(above, new ddouble(hi, 0.5d).ToString("E31"));
+            Assert.AreEqual(above, new ddouble(hi, double.BitIncrement(0.5d)).ToString("E31"));
+        }
+
+        [TestMethod]
         public void ToStringWithLongExponentSignTest() {
             CultureInfo original = CultureInfo.CurrentCulture;
             CultureInfo custom = (CultureInfo)CultureInfo.InvariantCulture.Clone();

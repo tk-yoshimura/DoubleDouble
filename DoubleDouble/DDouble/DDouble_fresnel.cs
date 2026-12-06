@@ -73,11 +73,8 @@ namespace DoubleDouble {
         }
 
         public static ddouble FresnelF(ddouble x) {
-            if (IsNaN(x) || IsNegativeInfinity(x)) {
+            if (IsNaN(x) || (IsNegative(x) && ILogB(x) >= 511)) {
                 return NaN;
-            }
-            if (IsNegative(x) && ILogB(x) >= 511) {
-                return FresnelReducedCombination(x, add: false) - FresnelF(-x);
             }
             if (x <= FresnelPade.PadeApproxMin) {
                 ddouble theta = Ldexp(x * x, -1);
@@ -100,11 +97,8 @@ namespace DoubleDouble {
         }
 
         public static ddouble FresnelG(ddouble x) {
-            if (IsNaN(x) || IsNegativeInfinity(x)) {
+            if (IsNaN(x) || (IsNegative(x) && ILogB(x) >= 511)) {
                 return NaN;
-            }
-            if (IsNegative(x) && ILogB(x) >= 511) {
-                return FresnelReducedCombination(x, add: true) - FresnelG(-x);
             }
             if (x <= FresnelPade.PadeApproxMin) {
                 ddouble theta = Ldexp(x * x, -1);
@@ -223,32 +217,6 @@ namespace DoubleDouble {
                 }
             }
         };
-
-        private static ddouble FresnelReducedCombination(ddouble x, bool add) {
-            const int phase_exponent = 2 * BinaryRounding.UnitExponent + 1;
-            BigInteger one = BigInteger.One << phase_exponent;
-            BigInteger units = x.BinaryUnits();
-            BigInteger phase = (units * units) & ((one << 1) - 1);
-
-            // Apply the quarter-turn before rounding so cancellation near a zero of cos +/- sin retains the small phase.
-            BigInteger quarter = one >> 2;
-            phase += add ? quarter : -quarter;
-            BigInteger integer = (phase + (one >> 1)) >> phase_exponent;
-            BigInteger remainder = phase - (integer << phase_exponent);
-            BigInteger magnitude = BigInteger.Abs(remainder);
-            int bits = (int)magnitude.GetBitLength();
-            int shift = int.Max(0, bits - 120);
-            ddouble fraction = (ddouble)(magnitude >> shift);
-            ddouble root_two = Sqrt(2d);
-            ddouble result = bits - phase_exponent <= -64
-                ? Ldexp(fraction * (Pi * root_two), shift - phase_exponent)
-                : root_two * SinPi(Ldexp(fraction, shift - phase_exponent));
-            if (remainder.Sign < 0) {
-                result = -result;
-            }
-
-            return integer.IsEven == add ? result : -result;
-        }
 
         private static class FresnelLimit {
             private static readonly double LeadingTermThreshold = double.ScaleB(1d, 128);

@@ -11,15 +11,7 @@ namespace DoubleDouble {
         }
 
         public static explicit operator float(ddouble v) {
-            if (v.lo == 0d || !IsFinite(v)) {
-                return (float)v.hi;
-            }
-
-            BigInteger magnitude = BigInteger.Abs(v.BinaryUnits());
-            int shift = int.Max(BinaryRounding.UnitExponent - 149, (int)magnitude.GetBitLength() - 24);
-            BigInteger significand = BinaryRounding.Round(magnitude, BigInteger.One << shift);
-            float result = (float)double.ScaleB((double)significand, shift - BinaryRounding.UnitExponent);
-            return IsNegative(v) ? -result : result;
+            return (float)v.hi;
         }
 
         public static implicit operator ddouble(int n) {

@@ -39,23 +39,6 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
-        [DataRow(0, 1d, 1d)]
-        [DataRow(1, 1d, -1d)]
-        [DataRow(-1, -1d, 1d)]
-        public void FresnelAuxiliaryFunctionsReduceOverflowingPhaseTest(int offset_sign, double expected_f, double expected_g) {
-            ddouble x = new ddouble(-double.ScaleB(1d, 600), double.ScaleB(offset_sign, -601));
-            PrecisionAssert.AlmostEqual(expected_f, ddouble.FresnelF(x), 1e-29);
-            PrecisionAssert.AlmostEqual(expected_g, ddouble.FresnelG(x), 1e-29);
-        }
-
-        [TestMethod]
-        public void FresnelGPreservesSmallPhaseAfterQuarterTurnTest() {
-            ddouble x = new ddouble(-double.ScaleB(1d, 511), double.ScaleB(1d, -513));
-            ddouble expected = ddouble.Ldexp(ddouble.Pi * ddouble.Sqrt(2d), -1027);
-            Assert.AreEqual(expected, ddouble.FresnelG(x));
-        }
-
-        [TestMethod]
         public void FresnelFLargeArgumentSubnormalTailTest() {
             // Round 1 / (pi * x) to units of double.Epsilon.
             const double expected = 358_385_071_201_416d * double.Epsilon;

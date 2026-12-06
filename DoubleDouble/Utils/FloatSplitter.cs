@@ -40,7 +40,7 @@
             return (sign, exponent, mantissa, iszero: false);
         }
 
-        public static (int sign, int exponent, UInt128 mantissa, bool iszero) Split(ddouble v) {
+        public static (int sign, int exponent, UInt128 mantissa, bool iszero) Split(ddouble v, int mantissa_bits = MantissaBits * 2) {
             (int sign, int exponent, UInt64 mantissa, bool iszero) hi = Split(v.Hi, hidden_bit: false);
             (int sign, int exponent, UInt64 mantissa, bool iszero) lo = Split(v.Lo, hidden_bit: false);
 
@@ -48,12 +48,13 @@
                 return (hi.sign, 0, 0, iszero: true);
             }
 
-            UInt128 mantissa = (UInt128)hi.mantissa << MantissaBits;
+            int hi_shift = mantissa_bits - MantissaBits;
+            UInt128 mantissa = (UInt128)hi.mantissa << hi_shift;
             if (lo.iszero) {
                 return (hi.sign, hi.exponent, mantissa, iszero: false);
             }
 
-            int sfts = hi.exponent - lo.exponent - MantissaBits;
+            int sfts = hi.exponent - lo.exponent - hi_shift;
 
             if (hi.sign == lo.sign) {
                 mantissa += UInt128.RightShift(lo.mantissa, sfts);

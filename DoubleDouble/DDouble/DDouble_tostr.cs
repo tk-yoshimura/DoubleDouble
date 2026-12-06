@@ -2,7 +2,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Numerics;
 
 namespace DoubleDouble {
     public partial struct ddouble : IFormattable {
@@ -125,6 +124,9 @@ namespace DoubleDouble {
         }
 
         internal (int sign, int exponent_dec, UInt128 mantissa_dec) ToStringCore(int digits) {
+            const int precision = 4, mantissa_bits = 124;
+            const uint rounding_guard = 32;
+
             if (digits > DecimalDigits) {
                 throw new ArgumentOutOfRangeException(
                     nameof(digits),
@@ -137,11 +139,156 @@ namespace DoubleDouble {
                 return (sign, 0, 0);
             }
 
-            (int exponent, BigInteger significand) = BinaryRounding.RoundDecimal(BigInteger.Abs(BinaryUnits()), digits);
-            UInt128 mantissa = new((ulong)(significand >> 64), (ulong)(significand & ulong.MaxValue));
-            return (sign, exponent, mantissa);
+            (_, int exponent, UInt128 mantissa, _) = FloatSplitter.Split(this, mantissa_bits);
+            (int exponent_dec, int shift, UInt128 scale) = DecimalFormatScale.Get(exponent);
+
+            ReadOnlyCollection<UInt128> powers = Consts.Dec.Decimals;
+            mantissa = UInt128.MulShift(mantissa, powers[digits + precision], mantissa_bits);
+            mantissa = UInt128.MulShift(mantissa, scale, shift);
+
+            // The scaled significand is near [1, 20) * 10^(digits + precision).
+            int trunc_digits = precision;
+            if (mantissa >= powers[digits + precision + 1]) {
+                trunc_digits++;
+            }
+            else if (mantissa < powers[digits + precision]) {
+                trunc_digits--;
+            }
+            exponent_dec += trunc_digits - precision;
+
+            UInt128 divisor = powers[trunc_digits], midpoint = divisor >> 1;
+            (UInt128 rounded, UInt128 remainder) = UInt128.DivRem(mantissa, divisor);
+
+            // Two product truncations cost at most 11 guard units. The 124-bit input and
+            // up to 324 table truncations at 128-bit precision contribute fewer than 5 more.
+            bool round_up = remainder >= midpoint - rounding_guard && remainder <= midpoint + rounding_guard
+                ? DecimalFormatScale.AtOrAboveMidpoint(this, sign, exponent_dec - digits, rounded * 2u + 1u)
+                : remainder >= midpoint;
+            if (round_up) {
+                rounded += 1u;
+            }
+            if (rounded == powers[digits + 1]) {
+                exponent_dec++;
+                rounded = powers[digits];
+            }
+
+            Debug.Assert(rounded >= powers[digits] && rounded < powers[digits + 1]);
+            return (sign, exponent_dec, rounded);
         }
 
+        private static class DecimalFormatScale {
+            private const int MinBinaryExponent = -1074;
+            private const int MinDecimalExponent = -324, MaxDecimalExponent = 307;
+            private const int WordBits = 64;
+
+            private static readonly (int exponent, UInt128 mantissa)[] scales = CreateScales();
+
+            public static (int exponent, int shift, UInt128 mantissa) Get(int exponent) {
+                // round(log10(2) * 2^30) gives the same floor throughout the binary64 exponent range.
+                int exponent_dec = (int)((exponent * 323228497L) >> 30);
+                (int scale_exponent, UInt128 mantissa) = scales[exponent_dec - MinDecimalExponent];
+                return (exponent_dec, -scale_exponent - exponent, mantissa);
+            }
+
+            private static (int exponent, UInt128 mantissa)[] CreateScales() {
+                var scales = new (int exponent, UInt128 mantissa)[MaxDecimalExponent - MinDecimalExponent + 1];
+                int zero = -MinDecimalExponent;
+                scales[zero] = (-(UInt128.Bits - 1), (UInt128)1u << (UInt128.Bits - 1));
+
+                for (int i = zero - 1; i >= 0; i--) {
+                    (int exponent, UInt128 mantissa) = scales[i + 1];
+                    (UInt128 upper, UInt128 lower) = UInt128.ExpandMul(mantissa, 10u);
+                    int shift = upper >= 8u ? 4 : 3;
+                    scales[i] = (exponent + shift, (upper << (UInt128.Bits - shift)) | (lower >> shift));
+                }
+                for (int i = zero + 1; i < scales.Length; i++) {
+                    (int exponent, UInt128 mantissa) = scales[i - 1];
+                    (UInt128 quotient, UInt128 remainder) = UInt128.DivRem(mantissa, 10u);
+                    int shift = quotient >= (UInt128)1u << (UInt128.Bits - 4) ? 3 : 4;
+                    scales[i] = (exponent - shift, (quotient << shift) + ((remainder.Lo << shift) / 10u));
+                }
+
+                return scales;
+            }
+
+            public static bool AtOrAboveMidpoint(ddouble value, int sign, int power, UInt128 midpoint) {
+                // Compare in units of 2^-1074, clearing any denominator of 5 from
+                // midpoint * 10^power / 2. Even 2099 bits of binary units times 5^355 fit.
+                const int word_count = 46;
+                Span<ulong> magnitude = stackalloc ulong[word_count], threshold = stackalloc ulong[word_count];
+                magnitude.Clear();
+                threshold.Clear();
+                AddComponent(magnitude, value.hi, sign);
+                AddComponent(magnitude, value.lo, sign);
+
+                int shift = power - 1 - MinBinaryExponent;
+                int offset = shift / WordBits, bits = shift % WordBits;
+                UInt128 lower = midpoint << bits;
+                threshold[offset] = lower.Lo;
+                threshold[offset + 1] = lower.Hi;
+                threshold[offset + 2] = (midpoint >> (UInt128.Bits - bits)).Lo;
+
+                if (power < 0) {
+                    MultiplyPowerOfFive(magnitude, -power);
+                }
+                else {
+                    MultiplyPowerOfFive(threshold, power);
+                }
+
+                for (int i = word_count - 1; i >= 0; i--) {
+                    if (magnitude[i] != threshold[i]) {
+                        return magnitude[i] > threshold[i];
+                    }
+                }
+                return true;
+            }
+
+            private static void AddComponent(Span<ulong> units, double component, int sign) {
+                (int component_sign, int exponent, ulong mantissa, bool zero) = FloatSplitter.Split(component);
+                if (zero) {
+                    return;
+                }
+
+                int shift = exponent - FloatSplitter.MantissaBits - MinBinaryExponent;
+                int offset = Math.Max(0, shift) / WordBits;
+                Int128 carry = shift < 0 ? mantissa >> -shift : (Int128)mantissa << (shift % WordBits);
+                if (component_sign != sign) {
+                    carry = -carry;
+                }
+                do {
+                    carry += units[offset];
+                    units[offset++] = unchecked((ulong)carry);
+                    carry >>= WordBits;
+                } while (carry != 0);
+            }
+
+            private static void MultiplyPowerOfFive(Span<ulong> units, int power) {
+                const int chunk = 27;
+                const ulong chunk_factor = 7450580596923828125ul; // 5^27
+
+                while (power >= chunk) {
+                    Multiply(units, chunk_factor);
+                    power -= chunk;
+                }
+                if (power > 0) {
+                    ulong factor = 1;
+                    for (int i = 0; i < power; i++) {
+                        factor *= 5;
+                    }
+                    Multiply(units, factor);
+                }
+            }
+
+            private static void Multiply(Span<ulong> units, ulong factor) {
+                ulong carry = 0;
+                for (int i = 0; i < units.Length; i++) {
+                    System.UInt128 product = (System.UInt128)units[i] * factor + carry;
+                    units[i] = unchecked((ulong)product);
+                    carry = (ulong)(product >> WordBits);
+                }
+                Debug.Assert(carry == 0);
+            }
+        }
 
         internal static partial class Consts {
 
