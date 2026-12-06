@@ -181,20 +181,6 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
-        [DataRow(1d, 0d, 1d)]
-        [DataRow(3d, 1d, 2d)]
-        [DataRow(5d, 2d, 3d)]
-        public void LdexpSubnormalMidpointWithLowComponentTest(double midpoint, double below, double above) {
-            double offset = double.ScaleB(1d, -54);
-            ddouble lower = new ddouble(midpoint, -offset), upper = new ddouble(midpoint, offset);
-            Assert.AreEqual((ddouble)(below * double.Epsilon), ddouble.ScaleB(lower, -1075));
-            Assert.AreEqual((ddouble)(above * double.Epsilon), ddouble.ScaleB(upper, -1075));
-            Assert.AreEqual((ddouble)(-below * double.Epsilon), ddouble.ScaleB(-lower, -1075));
-            Assert.AreEqual((ddouble)(-above * double.Epsilon), ddouble.ScaleB(-upper, -1075));
-            Assert.IsTrue(ddouble.IsNegative(ddouble.ScaleB(-lower, -1075)));
-        }
-
-        [TestMethod]
         public void AjdustScaleTest() {
             Assert.AreEqual((-1, 0.125d), ddouble.AdjustScale(-3, 0.25d));
             Assert.AreEqual((5, 8d), ddouble.AdjustScale(3, 0.25d));

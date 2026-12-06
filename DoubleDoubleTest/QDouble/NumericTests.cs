@@ -183,21 +183,6 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
-        [DataRow(-54)]
-        [DataRow(-110)]
-        [DataRow(-165)]
-        public void ScaleBSubnormalMidpointWithLowComponentTest(int exponent) {
-            qdouble delta = double.ScaleB(1d, exponent);
-            qdouble below = 1d - delta, above = 1d + delta;
-            Assert.IsTrue(qdouble.IsPlusZero(qdouble.ScaleB(below, -1075)));
-            Assert.IsTrue(qdouble.IsMinusZero(qdouble.ScaleB(-below, -1075)));
-            Assert.AreEqual((qdouble)double.Epsilon, qdouble.ScaleB(above, -1075));
-            Assert.AreEqual((qdouble)(-double.Epsilon), qdouble.ScaleB(-above, -1075));
-            Assert.AreEqual((qdouble)(2d * double.Epsilon), qdouble.ScaleB(3d + delta, -1075));
-            Assert.AreEqual((qdouble)double.Epsilon, qdouble.ScaleB(3d - delta, -1075));
-        }
-
-        [TestMethod]
         public void AbsCopySignTest() {
             ddouble hi = new ddouble(1d, double.ScaleB(1d, -54));
             ddouble lo = double.ScaleB(1d, -110);

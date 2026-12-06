@@ -5,14 +5,6 @@ namespace DoubleDouble {
     public partial struct ddouble {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ddouble Ldexp(ddouble x, int n) {
-            if (n < 0 && x.lo != 0d && IsFinite(x) && (long)ILogB(x) + n <= -1022) {
-                if ((long)ILogB(x) + n < -1076) {
-                    return CopySign(Zero, x);
-                }
-
-                return BinaryRounding.ScaleToSubnormal(x.BinaryUnits(), n);
-            }
-
             return new ddouble(x, n);
         }
 

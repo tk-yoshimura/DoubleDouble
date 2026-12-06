@@ -7,14 +7,6 @@ namespace DoubleDouble {
                 return x;
             }
 
-            if (n < 0 && IsFinite(x) && !IsZero(x) && (long)ILogB(x) + n <= -1022) {
-                if ((long)ILogB(x) + n < -1076) {
-                    return IsNegative(x) ? -0d : 0d;
-                }
-
-                return BinaryRounding.ScaleToSubnormal(x.BinaryUnits(), n);
-            }
-
             return new qdouble(ddouble.Ldexp(x.hi, n), ddouble.Ldexp(x.lo, n));
         }
 

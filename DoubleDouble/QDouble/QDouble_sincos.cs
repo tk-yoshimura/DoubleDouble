@@ -125,20 +125,10 @@ namespace DoubleDouble {
             }
 
             qdouble cos_center = SinTable.Values[sin_table_size - index];
-            (qdouble sin_delta, qdouble cos_delta) = SinCosCorrection(MultiplyHalfPi(v));
+            (qdouble sin_delta, qdouble cos_delta) = SinCosCorrection(v * SinTable.HalfPi);
             qdouble y = sin_center * cos_delta + cos_center * sin_delta;
 
             return negative ? -y : y;
-        }
-
-        private static qdouble MultiplyHalfPi(qdouble x) {
-            if (ILogB(x) >= NormalMinExponent) {
-                return x * SinTable.HalfPi;
-            }
-
-            BigInteger magnitude = BigInteger.Abs(x.BinaryUnits()) * RadianReduction.HalfPi;
-            return FromRational(magnitude, BigInteger.One, IsNegative(x),
-                -binary_unit_exponent - RadianReduction.FractionBits);
         }
 
         private static (int quadrant, qdouble phase) ToPiPhase(qdouble x) {

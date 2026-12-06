@@ -352,26 +352,6 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
-        public void Pow2AtSubnormalMidpointTest() {
-            const double midpoint = -1075d;
-            ddouble offset = double.ScaleB(1d, -60);
-
-            PrecisionAssert.IsPlusZero(ddouble.Pow2(double.BitDecrement(midpoint)));
-            PrecisionAssert.IsPlusZero(ddouble.Pow2(midpoint - offset));
-            PrecisionAssert.IsPlusZero(ddouble.Pow2(midpoint));
-            Assert.AreEqual((ddouble)double.Epsilon, ddouble.Pow2(midpoint + offset));
-            Assert.AreEqual((ddouble)double.Epsilon, ddouble.Pow2(double.BitIncrement(midpoint)));
-
-            ddouble second_midpoint = ddouble.Log2(3d) + midpoint;
-            Assert.AreEqual((ddouble)double.Epsilon, ddouble.Pow2(second_midpoint - offset));
-            Assert.AreEqual((ddouble)(2d * double.Epsilon), ddouble.Pow2(second_midpoint + offset));
-
-            Assert.AreEqual((ddouble)double.ScaleB(1d, -1023), ddouble.Pow2(-1023d));
-            Assert.AreEqual((ddouble)double.ScaleB(1d, -1022), ddouble.Pow2(-1022d - offset));
-            Assert.AreEqual((ddouble)double.ScaleB(1d, -1022), ddouble.Pow2(-1022d));
-        }
-
-        [TestMethod]
         public void Pow_IEEE754_921_Test() {
             (double x, double y)[] testcases = {
                 (-2.0, double.NegativeInfinity),
