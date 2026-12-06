@@ -14,8 +14,26 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.AreEqual(expected_slope, ddouble.KeplerE(m, eccentricity) / m, 1e-30);
             PrecisionAssert.AreEqual(expected_centered_slope, ddouble.KeplerE(m, eccentricity, centered: true) / m, 1e-30);
-            //TODO CHECK At e = 1 and m = 2^-1020 the result is about 2.47e-106. The cubic limit
-            // Cbrt(6 * m) gives about 8.11e-103.
+        }
+
+        [TestMethod]
+        [DataRow(-159)]
+        [DataRow(-160)]
+        [DataRow(-999)]
+        [DataRow(-1000)]
+        [DataRow(-1001)]
+        [DataRow(-1020)]
+        [DataRow(-1074)]
+        public void KeplerEParabolicLimitWithTinyMeanAnomalyTest(int exponent) {
+            ddouble m = double.ScaleB(1d, exponent);
+            ddouble root = ddouble.Ldexp(ddouble.Cbrt(double.ScaleB(6d, exponent % 3)), exponent / 3);
+
+            PrecisionAssert.AlmostEqual(root, ddouble.KeplerE(m, 1d), 1e-29);
+            PrecisionAssert.AlmostEqual(root - m, ddouble.KeplerE(m, 1d, centered: true), 1e-29);
+            PrecisionAssert.AlmostEqual(-root, ddouble.KeplerE(-m, 1d), 1e-29);
+            PrecisionAssert.AlmostEqual(m - root, ddouble.KeplerE(-m, 1d, centered: true), 1e-29);
+            PrecisionAssert.IsPlusZero(ddouble.KeplerE(0d, 1d));
+            PrecisionAssert.IsMinusZero(ddouble.KeplerE(ddouble.MinusZero, 1d, centered: true));
         }
 
         [TestMethod]
@@ -72,6 +90,7 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(1.25d)]
         [DataRow(2d)]
         [DataRow(4d)]
         [DataRow(256d)]
@@ -83,17 +102,6 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.AlmostEqual(expected, ddouble.KeplerE(mean, eccentricity), 2e-29);
             PrecisionAssert.AlmostEqual(-expected, ddouble.KeplerE(-mean, eccentricity), 2e-29);
             PrecisionAssert.AlmostEqual(expected - mean, ddouble.KeplerE(mean, eccentricity, centered: true), 2e-29);
-        }
-
-        [TestMethod]
-        public void KeplerHyperbolicAtMaximumMeanAnomalyWithOverflowingCorrectionTest() {
-            const double eccentricity = 1.25d;
-            ddouble mean = double.MaxValue;
-            ddouble expected = ddouble.Log(mean) + ddouble.Ln2 - ddouble.Log(eccentricity);
-            ddouble result = ddouble.KeplerE(mean, eccentricity);
-
-            PrecisionAssert.AlmostEqual(expected, result, 2e-16);
-            //TODO CHECK Near double.MaxValue at e = 1.25 the solver keeps the binary64 estimate. The relative error is about 9.3e-18.
         }
 
         [TestMethod]
@@ -372,11 +380,17 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.IsNaN(ddouble.KeplerE(1, -1));
             PrecisionAssert.IsNaN(ddouble.KeplerE(1, ddouble.NaN));
             PrecisionAssert.IsNaN(ddouble.KeplerE(1, ddouble.PositiveInfinity));
-            PrecisionAssert.IsPositiveInfinity(ddouble.KeplerE(ddouble.PositiveInfinity, 0.5, centered: false));
-            PrecisionAssert.IsNaN(ddouble.KeplerE(ddouble.PositiveInfinity, 0.5, centered: true));
-            PrecisionAssert.IsPositiveInfinity(ddouble.KeplerE(ddouble.PositiveInfinity, 2, centered: false));
-            //TODO CHECK A centered hyperbolic solve at m = +Infinity returns +Infinity. For finite m,
-            // the centered result E - m tends to -Infinity as m grows.
+        }
+
+        [TestMethod]
+        [DataRow(0.5d, double.NaN)]
+        [DataRow(1d, double.NaN)]
+        [DataRow(2d, double.NegativeInfinity)]
+        public void KeplerEAtInfiniteAnomalyTest(double eccentricity, double expected_centered) {
+            PrecisionAssert.IsPositiveInfinity(ddouble.KeplerE(ddouble.PositiveInfinity, eccentricity));
+            PrecisionAssert.IsNegativeInfinity(ddouble.KeplerE(ddouble.NegativeInfinity, eccentricity));
+            Assert.AreEqual((ddouble)expected_centered, ddouble.KeplerE(ddouble.PositiveInfinity, eccentricity, centered: true));
+            Assert.AreEqual((ddouble)(-expected_centered), ddouble.KeplerE(ddouble.NegativeInfinity, eccentricity, centered: true));
         }
     }
 }

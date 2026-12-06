@@ -21,6 +21,18 @@ namespace DoubleDouble {
                 return 0d;
             }
 
+            ddouble offset = x < 0d ? x - Round(x) : x;
+            if (ILogB(offset) < -96) {
+                if (IsZero(offset)) {
+                    return (n & 1) == 1 ? PositiveInfinity : NaN;
+                }
+
+                // The regular terms are smaller than the pole term by order offset^(n+1).
+                (int exponent, ddouble fraction) = Frexp(offset);
+                ddouble magnitude = Ldexp(Factorial[n] / Pow(Abs(fraction), n + 1), -exponent * (n + 1));
+                return (n & 1) == 1 ? magnitude : CopySign(magnitude, -offset);
+            }
+
             if (x >= 0d) {
                 ddouble y = PolygammaPlusX.Polygamma(n, x);
 
@@ -44,9 +56,6 @@ namespace DoubleDouble {
             }
 
             public static ddouble Polygamma(int n, ddouble x) {
-                if (ILogB(x) < -96) {
-                    return ((n & 1) == 1) ? PositiveInfinity : NaN;
-                }
                 if (x <= 64d) {
                     return PolygammaPlusX.PolygammaNearZero(n, x);
                 }
@@ -131,10 +140,6 @@ namespace DoubleDouble {
 
         private static class PolygammaMinusX {
             public static ddouble Polygamma(int n, ddouble x) {
-                if (ILogB(x - Round(x)) < -96) {
-                    return ((n & 1) == 1) ? PositiveInfinity : NaN;
-                }
-
                 ddouble p = PolygammaPlusX.Polygamma(n, 1d - x);
                 ddouble g = Pow(Pi, n + 1) * reflecs[n](x);
 

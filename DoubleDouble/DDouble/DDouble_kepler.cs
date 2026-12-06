@@ -18,7 +18,14 @@ namespace DoubleDouble {
                 );
             }
 
-            if (ILogB(m) < -1000) {
+            int m_exponent = ILogB(m);
+            if (e == 1d && m_exponent <= -160) {
+                // E - sin(E) = E^3 / 6 to working precision in this range.
+                ddouble y = Cbrt(6d * m);
+                return centered ? y - m : y;
+            }
+
+            if (m_exponent < -1000) {
                 return KeplerE(double.ScaleB(1, -1000), e, centered) * Ldexp(m, 1000);
             }
 
@@ -52,7 +59,7 @@ namespace DoubleDouble {
             }
             else {
                 if (!IsFinite(m)) {
-                    return PositiveInfinity;
+                    return centered ? NegativeInfinity : PositiveInfinity;
                 }
 
                 ddouble y = KeplerEUtil.Hyperbolic.Value(m, e);
@@ -230,6 +237,11 @@ namespace DoubleDouble {
                 public static ddouble Value(ddouble m, ddouble e) {
                     Debug.Assert(m >= 0d, nameof(m));
                     Debug.Assert(e >= 1d, nameof(e));
+
+                    if (ILogB(m) >= 128) {
+                        // m = e*exp(x)/2 to working precision even after accounting for x and exp(-x).
+                        return (1d + Log2(m) - Log2(e)) * Ln2;
+                    }
 
                     if (ILogB(m) > -32 || ILogB(1d - e) > -16) {
                         double md = m.Hi, ed = double.Max(1d, e.Hi);

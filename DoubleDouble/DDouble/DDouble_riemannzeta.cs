@@ -8,6 +8,26 @@ namespace DoubleDouble {
     public partial struct ddouble {
         public static ddouble RiemannZeta(ddouble x) {
             if (x < -Eps) {
+                if (IsEvenInteger(x)) {
+                    return MinusZero;
+                }
+
+                if (x < -170d) {
+                    if (!IsFinite(x)) {
+                        return NaN;
+                    }
+
+                    ddouble sin = SinPiHalf(x);
+                    if (x < -1024d) {
+                        // Even the least positive representable sine cannot offset this growth.
+                        return CopySign(PositiveInfinity, sin);
+                    }
+
+                    ddouble log_magnitude = x * Log2(Ldexp(Pi, 1)) + LogGamma(1d - x) * LbE;
+                    log_magnitude += Log2(Abs(sin)) - Log2(Pi) + Log2(RiemannZeta(1d - x));
+                    return CopySign(Pow2(log_magnitude), sin);
+                }
+
                 ddouble y = Pow(Ldexp(Pi, 1), x) * RcpPi * SinPiHalf(x) * Gamma(1d - x) * RiemannZeta(1d - x);
 
                 return y;
@@ -88,6 +108,10 @@ namespace DoubleDouble {
         }
 
         public static ddouble DirichletEta(ddouble x) {
+            if (x < 0d && IsEvenInteger(x)) {
+                return Zero;
+            }
+
             ddouble v = x - 1d;
 
             if (ILogB(v) >= EpsExponent) {

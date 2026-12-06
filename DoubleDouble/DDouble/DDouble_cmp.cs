@@ -417,11 +417,18 @@ namespace DoubleDouble {
         }
 
         public int CompareTo(ddouble value) {
-            if (this < value || (IsNaN(this) && IsFinite(value))) {
+            if (IsNaN(this)) {
+                return IsNaN(value) ? 0 : -1;
+            }
+            if (IsNaN(value)) {
+                return 1;
+            }
+
+            if (this < value) {
                 return -1;
             }
-            if (this > value || (IsFinite(this) && IsNaN(value))) {
-                return +1;
+            if (this > value) {
+                return 1;
             }
             return 0;
         }

@@ -625,10 +625,22 @@ namespace DoubleDoubleTest.Utils {
         [DataRow(13u, 4u, 3u)]
         [DataRow(14u, 4u, 4u)]
         [DataRow(15u, 4u, 4u)]
+        [DataRow(10u, 3u, 3u)]
         [DataRow(11u, 3u, 4u)]
+        [DataRow(2u, 1u, 2u)]
         public void RoundDivTest(uint dividend, uint divisor, uint expected) {
             Assert.AreEqual((UInt128)expected, UInt128.RoundDiv(dividend, divisor));
-            //TODO CHECK RoundDiv(10, 3) returns 4 instead of 3, and RoundDiv(2, 1) returns 3 instead of 2.
+        }
+
+        [TestMethod]
+        public void RoundDivWithLargeDivisorTest() {
+            UInt128 divisor = UInt128.MaxValue;
+            UInt128 below_midpoint = divisor >> 1;
+            Assert.AreEqual(UInt128.Zero, UInt128.RoundDiv(below_midpoint, divisor));
+            Assert.AreEqual((UInt128)1u, UInt128.RoundDiv(below_midpoint + 1u, divisor));
+            Assert.AreEqual((UInt128)1u, UInt128.RoundDiv(below_midpoint, divisor - 1u));
+            Assert.AreEqual(divisor, UInt128.RoundDiv(divisor, 1u));
+            Assert.ThrowsExactly<DivideByZeroException>(() => UInt128.RoundDiv(divisor, 0u));
         }
 
         [TestMethod]

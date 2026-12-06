@@ -327,6 +327,16 @@ namespace DoubleDouble {
                     return IsNaN(y) ? -1 : y;
                 }
                 if (n >= -4) {
+                    if (x < -double.ScaleB(1d, 128) && IsFinite(x)) {
+                        ddouble t = Rcp(x), d = t - 1d;
+                        return n switch {
+                            -1 => t / Square(d),
+                            -2 => t * (1d + t) / Cube(d),
+                            -3 => t * (1d + t * (4d + t)) / Pow(d, 4),
+                            _ => t * (1d + t) * (1d + t * (10d + t)) / Pow(d, 5),
+                        };
+                    }
+
                     if (n == -1) {
                         y = x / Square(1d - x);
                     }

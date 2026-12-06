@@ -357,7 +357,7 @@ namespace DoubleDouble {
         public static UInt128 RoundDiv(UInt128 x, UInt128 y) {
             (UInt128 n, UInt128 r) = DivRem(x, y);
 
-            if (r >= (y >> 1)) {
+            if (r >= y - r) {
                 n += 1;
             }
 

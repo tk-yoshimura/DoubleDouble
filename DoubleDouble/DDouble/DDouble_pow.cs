@@ -9,12 +9,11 @@ namespace DoubleDouble {
         public static ddouble Cube(ddouble x) => x * x * x;
 
         public static ddouble Pow(ddouble x, long n) {
-            if (IsNaN(x)) {
-                return NaN;
-            }
-
             if (n == 0) {
                 return 1d;
+            }
+            if (IsNaN(x)) {
+                return NaN;
             }
 
             ulong n_abs = UIntUtil.Abs(n);
@@ -45,8 +44,14 @@ namespace DoubleDouble {
             if (x >= 1024d) {
                 return PositiveInfinity;
             }
-            if (x <= -1024d) {
-                return double.Exp2(x.hi);
+            if (x <= -1075d) {
+                return 0d;
+            }
+            if (x <= -1074d) {
+                return double.Epsilon;
+            }
+            if (x < -1022d) {
+                return Ldexp(Pow2(x + 1074d), -1074);
             }
 
             int exp = (int)Floor(x);
@@ -86,20 +91,27 @@ namespace DoubleDouble {
         }
 
         public static ddouble Pow(ddouble x, ddouble y) {
+            if (IsNegative(x) && !IsNaN(x) && IsFinite(y) && !IsZero(y)) {
+                bool integer = IsInteger(y);
+                if (IsFinite(x) && !IsZero(x)) {
+                    if (!integer) {
+                        return NaN;
+                    }
+                    if (Abs(y) < long.MaxValue) {
+                        return Pow(x, (long)y);
+                    }
+                }
+
+                ddouble magnitude = Pow(Abs(x), y);
+                return integer && IsOddInteger(y) ? -magnitude : magnitude;
+            }
+
             if (!IsFinite(x) || IsZero(x) || !IsFinite(y) || IsZero(y)) {
                 if (IsNaN(x) || IsNaN(y)) {
-                    return NaN;
+                    return x == 1d ? One : NaN;
                 }
 
                 return double.Pow(x.Hi, y.Hi);
-            }
-
-            if (IsNegative(x)) {
-                if (x == -1d && IsInfinity(y)) {
-                    return 1d;
-                }
-
-                return IsInteger(y) && Abs(y) < long.MaxValue ? Pow(x, (long)y) : double.Pow(x.Hi, y.Hi);
             }
 
             if (y <= long.MinValue) {

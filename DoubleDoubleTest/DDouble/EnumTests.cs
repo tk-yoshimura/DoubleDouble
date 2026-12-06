@@ -91,12 +91,16 @@ namespace DoubleDoubleTest.DDouble {
         [TestMethod]
         [DataRow(double.PositiveInfinity)]
         [DataRow(double.NegativeInfinity)]
-        public void SingleInfinityTest(double infinity) {
-            ddouble[] values = [infinity];
+        public void SumAndAverageWithInfinityTest(double infinity) {
+            ddouble[][] sequences = [[infinity], [infinity, 1d], [1d, infinity], [infinity, infinity]];
+            foreach (ddouble[] values in sequences) {
+                Assert.AreEqual((ddouble)infinity, values.Sum());
+                Assert.AreEqual((ddouble)infinity, values.Average());
+            }
 
-            Assert.AreEqual((ddouble)infinity, values.Sum());
-            Assert.AreEqual((ddouble)infinity, values.Average());
-            //TODO CHECK [+Infinity, 1] gives NaN for both aggregates. Expected +Infinity in either order.
+            ddouble[] opposing = [infinity, 1d, -infinity];
+            PrecisionAssert.IsNaN(opposing.Sum());
+            PrecisionAssert.IsNaN(opposing.Average());
         }
 
         [TestMethod]

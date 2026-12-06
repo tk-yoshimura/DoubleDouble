@@ -466,8 +466,18 @@ namespace DoubleDoubleTest.DDouble {
             Assert.IsLessThan(0, ddouble.NaN.CompareTo((ddouble)1));
             Assert.IsLessThan(0, ((IComparable)(ddouble)1).CompareTo((ddouble)2));
             Assert.ThrowsExactly<ArgumentException>(() => _ = ((IComparable)(ddouble)1).CompareTo(1d));
-            //TODO CHECK PositiveInfinity.CompareTo(NaN) and NaN.CompareTo(NegativeInfinity) both return 0.
-            // NaN should sort before either infinity.
+        }
+
+        [TestMethod]
+        public void CompareToOrdersNaNBeforeInfinitiesTest() {
+            ddouble[] ordered = [ddouble.NaN, ddouble.NegativeInfinity, -1d, 0d, 1d, ddouble.PositiveInfinity];
+            for (int i = 0; i < ordered.Length; i++) {
+                for (int j = 0; j < ordered.Length; j++) {
+                    int expected = i.CompareTo(j);
+                    Assert.AreEqual(expected, Math.Sign(ordered[i].CompareTo(ordered[j])));
+                    Assert.AreEqual(expected, Math.Sign(((IComparable)ordered[i]).CompareTo(ordered[j])));
+                }
+            }
         }
 
         [TestMethod]

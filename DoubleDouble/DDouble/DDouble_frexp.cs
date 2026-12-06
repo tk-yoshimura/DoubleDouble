@@ -15,9 +15,9 @@ namespace DoubleDouble {
             int n = ILogB(x);
             ddouble f = new ddouble((double.ScaleB(x.hi, -n), double.ScaleB(x.lo, -n)));
 
-            if (f.hi == 1d && f.lo < 0d) {
+            if ((f.hi == 1d && f.lo < 0d) || (f.hi == -1d && f.lo > 0d)) {
                 n -= 1;
-                f = new ddouble(2d, double.ScaleB(f.lo, 1));
+                f = Ldexp(f, 1);
             }
 
             return (n, f);

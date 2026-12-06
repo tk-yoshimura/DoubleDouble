@@ -13993,12 +13993,24 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(1)]
+        [DataRow(2)]
+        [DataRow(16)]
+        public void MathieuSAtSignedZeroTest(int order) {
+            ddouble large = double.ScaleB(1d, 128);
+            foreach (ddouble q in new ddouble[] { large, -large, 0d, ddouble.MaxValue, -ddouble.MaxValue }) {
+                PrecisionAssert.IsPlusZero(ddouble.MathieuS(order, q, ddouble.PlusZero));
+                PrecisionAssert.IsMinusZero(ddouble.MathieuS(order, q, ddouble.MinusZero));
+            }
+        }
+
+        [TestMethod]
         public void MathieuAbnormalTest() {
-            //TODO CHECK MathieuS(1, 2^128, 0) throws OverflowException. Odd symmetry gives zero at x = 0.
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuA(17, 0));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuB(17, 0));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuC(17, 0, 0));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuS(17, 0, 0));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuS(0, ddouble.MaxValue, 0));
 
             PrecisionAssert.IsNaN(ddouble.MathieuA(0, ddouble.NaN));
             PrecisionAssert.IsNegativeInfinity(ddouble.MathieuA(0, ddouble.PositiveInfinity));
@@ -14010,6 +14022,7 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.IsNaN(ddouble.MathieuC(0, ddouble.PositiveInfinity, 0));
             PrecisionAssert.IsNaN(ddouble.MathieuS(1, ddouble.NaN, 0));
             PrecisionAssert.IsNaN(ddouble.MathieuS(1, ddouble.PositiveInfinity, 0));
+            PrecisionAssert.IsNaN(ddouble.MathieuS(1, ddouble.NegativeInfinity, -0d));
         }
     }
 }

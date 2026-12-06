@@ -119,6 +119,10 @@ namespace DoubleDouble {
                 return NaN;
             }
 
+            if (IsZero(x)) {
+                return x;
+            }
+
             ReadOnlyCollection<ddouble> coef = MathieuUtil.SCoef(n, q);
 
             if (coef.Count < 1) {

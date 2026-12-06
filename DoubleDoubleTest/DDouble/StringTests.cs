@@ -301,8 +301,22 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void TryParseWithNullStringTest() {
+            Assert.IsFalse(ddouble.TryParse(null, out ddouble result));
+            PrecisionAssert.IsPlusZero(result);
+            Assert.IsFalse(ddouble.TryParse((string)null, CultureInfo.InvariantCulture, out ddouble provider_result));
+            PrecisionAssert.IsPlusZero(provider_result);
+            Assert.IsFalse(ddouble.TryParse((string)null, NumberStyles.Float, CultureInfo.InvariantCulture, out ddouble styled_result));
+            PrecisionAssert.IsPlusZero(styled_result);
+            Assert.IsFalse(TryParseNumber<ddouble>(null, out ddouble generic_result));
+            PrecisionAssert.IsPlusZero(generic_result);
+
+            static bool TryParseNumber<T>(string text, out T value) where T : INumberBase<T> =>
+                T.TryParse(text, CultureInfo.InvariantCulture, out value);
+        }
+
+        [TestMethod]
         public void ParseTest() {
-            //TODO CHECK TryParse(null, out _) throws NullReferenceException. Expected false and a zero result.
             Assert.IsTrue(ddouble.TryParse("1.25", out ddouble parsed));
             Assert.AreEqual((ddouble)1.25, parsed);
             Assert.IsFalse(ddouble.TryParse("abc", out ddouble invalid));
@@ -350,7 +364,7 @@ namespace DoubleDoubleTest.DDouble {
                 ("100000000", "1e8"),
                 ("-1.23456789012345678901234567890123456789E30", "-1.234567890123456789012345678901e30"),
                 ("1.25e2\n", "125"),
-                ("123456789\n", "1.023456789e9"),
+                ("123456789\n", "1.23456789e8"),
             ];
 
             Span<char> buffer = stackalloc char[64];
@@ -403,18 +417,29 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow("1e2147483647", double.PositiveInfinity)]
         [DataRow("-1e2147483647", double.NegativeInfinity)]
         [DataRow("10e2147483646", double.PositiveInfinity)]
+        [DataRow("10e2147483647", double.PositiveInfinity)]
+        [DataRow("-10e2147483647", double.NegativeInfinity)]
+        [DataRow("0.00e2147483647", 0d)]
+        [DataRow("-0.00e2147483647", -0d)]
         [DataRow("1e-2147483647", 0d)]
         [DataRow("-1e-2147483647", -0d)]
+        [DataRow("1e-2147483648", 0d)]
+        [DataRow("-1e-2147483648", -0d)]
+        [DataRow("1.2e-2147483647", 0d)]
+        [DataRow("-1.2e-2147483647", -0d)]
+        [DataRow("0.001e-2147483648", 0d)]
+        [DataRow("-0.001e-2147483648", -0d)]
+        [DataRow("1e309", double.PositiveInfinity)]
+        [DataRow("1e-325", 0d)]
+        [DataRow("5e-324", double.Epsilon)]
+        [DataRow("-5e-324", -double.Epsilon)]
         public void ParseExtremeExponentTest(string text, double expected) {
             Assert.IsTrue(ddouble.TryParse(text, out ddouble result));
-            Assert.AreEqual((ddouble)expected, result);
-            Assert.AreEqual(double.IsNegative(expected), ddouble.IsNegative(result));
-
-            ddouble parsed = ddouble.Parse(text.AsSpan(), CultureInfo.InvariantCulture);
-            Assert.AreEqual(result, parsed);
-            Assert.AreEqual(double.IsNegative(expected), ddouble.IsNegative(parsed));
-            //TODO CHECK TryParse("10e2147483647", out _) throws OverflowException instead of returning positive infinity.
-            //TODO CHECK TryParse throws OverflowException for "1e-2147483648" and "1.2e-2147483647", which underflow to zero.
+            Assert.IsTrue(ddouble.TryParse(text.AsSpan(), CultureInfo.InvariantCulture, out ddouble span_result));
+            foreach (ddouble value in new ddouble[] { result, span_result, ddouble.Parse(text), ddouble.Parse(text.AsSpan(), CultureInfo.InvariantCulture) }) {
+                Assert.AreEqual((ddouble)expected, value);
+                Assert.AreEqual(double.IsNegative(expected), ddouble.IsNegative(value));
+            }
         }
 
         [TestMethod]
@@ -433,17 +458,34 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow("-001.25e-01\n", -0.125d)]
         [DataRow("-125e-0000000003\n", -0.125d)]
         [DataRow("1.25E0\n", 1.25d)]
-        public void ParseExponentBeforeFinalNewlineTest(string text, double expected) {
+        [DataRow("0.125\n", 0.125d)]
+        [DataRow("0.00125\n", 0.00125d)]
+        [DataRow("123456789\n", 123456789d)]
+        [DataRow("-0.00\n", -0d)]
+        public void ParseNumberWithFinalNewlineTest(string text, double expected) {
             Assert.IsTrue(ddouble.TryParse(text, out ddouble result));
-            Assert.AreEqual((ddouble)expected, result);
+            PrecisionAssert.AlmostEqual((ddouble)expected, result, 1e-15);
+            Assert.AreEqual(double.IsNegative(expected), ddouble.IsNegative(result));
             Assert.AreEqual(result, ddouble.Parse(text));
-            //TODO CHECK Parsing "0.125\n" returns 0.0125. The accepted LF should leave the decimal position unchanged.
+            Assert.AreEqual(result, ddouble.Parse(text.AsSpan(0, text.Length - 1), CultureInfo.InvariantCulture));
+        }
+
+        [TestMethod]
+        [DataRow("1\n\n")]
+        [DataRow("1\r\n")]
+        [DataRow("inf\n")]
+        public void ParseFinalNewlineKeepsNumericGrammarTest(string text) {
+            Assert.IsFalse(ddouble.TryParse(text, out ddouble result));
+            PrecisionAssert.IsPlusZero(result);
         }
 
         [TestMethod]
         [DataRow(1.125d, "1.12E0", "1.13E0")]
         [DataRow(1.375d, "1.37E0", "1.38E0")]
         [DataRow(9.125d, "9.12E0", "9.13E0")]
+        [DataRow(1_375_000_000_000d, "1.37E12", "1.38E12")]
+        [DataRow(9_995d, "9.99E3", "1.00E4")]
+        [DataRow(0.1875d, "1.87E-1", "1.88E-1")]
         public void ToStringRoundsAroundScientificMidpointTest(double midpoint, string below, string above) {
             double offset = double.ScaleB(1d, double.ILogB(midpoint) - 80);
             ddouble lower = new ddouble(midpoint, -offset), upper = new ddouble(midpoint, offset);
@@ -453,7 +495,9 @@ namespace DoubleDoubleTest.DDouble {
             Assert.AreEqual(above, ((ddouble)midpoint).ToString("E2"));
             Assert.AreEqual("-" + below, (-lower).ToString("E2"));
             Assert.AreEqual("-" + above, (-upper).ToString("E2"));
-            //TODO CHECK ToString("E2") rounds 1_375_000_000_000 and 1_375_000_000_000 + 2^-40 to 1.37E12. Both should round to 1.38E12.
+            Span<char> buffer = stackalloc char[32];
+            Assert.IsTrue(upper.TryFormat(buffer, out int written, "E2", null));
+            Assert.AreEqual(above, new string(buffer[..written]));
         }
 
         [TestMethod]

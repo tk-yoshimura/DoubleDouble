@@ -173,7 +173,6 @@ namespace DoubleDoubleTest.DDouble {
 
         [TestMethod]
         public void IsIntegerTest() {
-            //TODO CHECK IsInteger returns true for both infinities. Neither infinity is an integer.
             Assert.IsTrue(ddouble.IsInteger(0d));
             Assert.IsTrue(ddouble.IsInteger(-0d));
             Assert.IsTrue(ddouble.IsInteger(1d));
@@ -232,10 +231,25 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(-0.5d)]
         [DataRow(double.Epsilon)]
         [DataRow(double.NaN)]
+        [DataRow(double.NegativeInfinity)]
+        [DataRow(double.PositiveInfinity)]
         public void IntegerClassificationRejectsNonIntegersTest(double value) {
             Assert.IsFalse(ddouble.IsInteger(value));
             Assert.IsFalse(ddouble.IsEvenInteger(value));
             Assert.IsFalse(ddouble.IsOddInteger(value));
+        }
+
+        [TestMethod]
+        [DataRow(1d, true, false, true)]
+        [DataRow(2d, true, true, false)]
+        [DataRow(0.5d, false, false, false)]
+        public void IntegerClassificationUsesLowComponentTest(double low, bool is_integer, bool is_even, bool is_odd) {
+            ddouble positive = new ddouble(double.ScaleB(1d, 80), low);
+            foreach (ddouble value in new ddouble[] { positive, -positive }) {
+                Assert.AreEqual(is_integer, ddouble.IsInteger(value));
+                Assert.AreEqual(is_even, ddouble.IsEvenInteger(value));
+                Assert.AreEqual(is_odd, ddouble.IsOddInteger(value));
+            }
         }
 
         [TestMethod]
@@ -262,9 +276,27 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(1d)]
+        [DataRow(0d)]
+        [DataRow(double.PositiveInfinity)]
+        public void MagnitudeTiesPreferSignTest(double magnitude) {
+            foreach ((ddouble x, ddouble y) in new (ddouble, ddouble)[] { (magnitude, -magnitude), (-magnitude, magnitude) }) {
+                ddouble max = ddouble.MaxMagnitude(x, y), max_number = ddouble.MaxMagnitudeNumber(x, y);
+                ddouble min = ddouble.MinMagnitude(x, y), min_number = ddouble.MinMagnitudeNumber(x, y);
+
+                Assert.AreEqual((ddouble)magnitude, max);
+                Assert.AreEqual((ddouble)magnitude, max_number);
+                Assert.AreEqual((ddouble)(-magnitude), min);
+                Assert.AreEqual((ddouble)(-magnitude), min_number);
+                Assert.IsFalse(ddouble.IsNegative(max));
+                Assert.IsFalse(ddouble.IsNegative(max_number));
+                Assert.IsTrue(ddouble.IsNegative(min));
+                Assert.IsTrue(ddouble.IsNegative(min_number));
+            }
+        }
+
+        [TestMethod]
         public void MagnitudeTest() {
-            //TODO CHECK MaxMagnitude(1, -1) returns -1 and MinMagnitude(-1, 1) returns 1.
-            // The IEEE maximum- and minimum-magnitude ties select 1 and -1 respectively.
             Assert.AreEqual((ddouble)4, ddouble.MaxMagnitude(3, 4));
             Assert.AreEqual((ddouble)(-4), ddouble.MaxMagnitude(3, -4));
             Assert.AreEqual((ddouble)4, ddouble.MaxMagnitude(-3, 4));

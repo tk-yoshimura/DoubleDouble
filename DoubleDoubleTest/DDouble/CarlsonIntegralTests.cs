@@ -40,7 +40,23 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(1d, 0d, 0d)]
         public void CarlsonRJWithTwoZeroArgumentsTest(double x, double y, double z) {
             PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRJ(x, y, z, 2d));
-            //TODO CHECK CarlsonRJ(0, 2^-1020, 1, 2) returns +Infinity. The integral is finite with one zero argument.
+        }
+
+        [TestMethod]
+        [DataRow(-128)]
+        [DataRow(-1020)]
+        [DataRow(-1074)]
+        public void CarlsonRFAndRJWithOneZeroAndOneTinyArgumentTest(int exponent) {
+            ddouble tiny = double.ScaleB(1d, exponent);
+            ddouble expected_rf = (2d - exponent / 2d) * ddouble.Ln2;
+            // Subtracting (3/2) RF from RJ leaves a regular integral with limit -3*pi/8 at rho=2.
+            ddouble expected_rj = 1.5d * expected_rf - 0.375d * ddouble.Pi;
+            foreach ((ddouble x, ddouble y, ddouble z) in new (ddouble, ddouble, ddouble)[] {
+                         (0d, tiny, 1d), (0d, 1d, tiny), (tiny, 0d, 1d),
+                         (tiny, 1d, 0d), (1d, 0d, tiny), (1d, tiny, 0d) }) {
+                PrecisionAssert.AlmostEqual(expected_rf, ddouble.CarlsonRF(x, y, z), 2e-29);
+                PrecisionAssert.AlmostEqual(expected_rj, ddouble.CarlsonRJ(x, y, z, 2d), 2e-29);
+            }
         }
 
         [TestMethod]
@@ -369,7 +385,6 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRF(0, 0, 1), "zero_xy");
             PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRF(0, 1, 0), "zero_xz");
             PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRF(1, 0, 0), "zero_yz");
-            //TODO CHECK CarlsonRF(0, 2^-1020, 1) returns +Infinity. The integral is finite with one zero argument.
             PrecisionAssert.IsNotNaN(ddouble.CarlsonRF(ddouble.Epsilon, ddouble.Epsilon, ddouble.Epsilon), "eps");
             PrecisionAssert.IsFinite(ddouble.CarlsonRF(ddouble.MaxValue, ddouble.MaxValue, ddouble.MaxValue), "largeval");
         }

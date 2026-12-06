@@ -77,8 +77,31 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(5)]
+        [DataRow(255)]
+        [DataRow(256)]
+        [DataRow(257)]
+        [DataRow(258)]
+        public void RootNWithNegativeDegreeTest(int degree) {
+            ddouble x = double.ScaleB(1d, degree);
+            PrecisionAssert.AlmostEqual(0.5d, ddouble.RootN(x, -degree), 1e-29);
+
+            if ((degree & 1) == 1) {
+                PrecisionAssert.AlmostEqual(-0.5d, ddouble.RootN(-x, -degree), 1e-29);
+            }
+        }
+
+        [TestMethod]
+        public void RootNWithMinimumDegreeAndSignedZeroTest() {
+            ddouble x = double.ScaleB(1d, 512);
+            ddouble expected = ddouble.Pow2(-double.ScaleB(1d, -22));
+            PrecisionAssert.AlmostEqual(expected, ddouble.RootN(x, int.MinValue), 1e-29);
+            PrecisionAssert.IsPositiveInfinity(ddouble.RootN(0d, -256));
+            PrecisionAssert.IsNegativeInfinity(ddouble.RootN(ddouble.MinusZero, -257));
+        }
+
+        [TestMethod]
         public void RootOddNTest() {
-            //TODO CHECK RootN(2^257, -257) returns 2. The expected reciprocal root is 0.5.
             for (int n = 1; n <= 63; n += 2) {
                 for (decimal d = -10m; d <= +10m; d += 0.01m) {
                     ddouble v = (ddouble)d;

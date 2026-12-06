@@ -10,6 +10,8 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(1, -64)]
         [DataRow(1, -96)]
         [DataRow(2, -96)]
+        [DataRow(1, -97)]
+        [DataRow(2, -97)]
         [DataRow(5, -96)]
         [DataRow(9, -96)]
         [DataRow(16, -24)]
@@ -23,7 +25,14 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.AlmostEqual(right, ddouble.Polygamma(order, offset), 1e-29);
             PrecisionAssert.AlmostEqual(right, ddouble.Polygamma(order, new ddouble(-2d, offset)), 1e-29);
             PrecisionAssert.AlmostEqual(left, ddouble.Polygamma(order, new ddouble(-2d, -offset)), 1e-29);
-            //TODO CHECK At offset 2^-97, order 1 returns +Infinity and order 2 returns NaN. The leading terms are finite at both poles.
+        }
+
+        [TestMethod]
+        public void PolygammaNearPoleTrueOverflowTest() {
+            double offset = double.ScaleB(1d, -200);
+            PrecisionAssert.IsNegativeInfinity(ddouble.Polygamma(16, new ddouble(-2d, offset)));
+            PrecisionAssert.IsPositiveInfinity(ddouble.Polygamma(16, new ddouble(-2d, -offset)));
+            PrecisionAssert.IsNaN(ddouble.Polygamma(16, -2d));
         }
 
         [TestMethod]

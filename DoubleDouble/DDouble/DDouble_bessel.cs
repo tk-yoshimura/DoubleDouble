@@ -105,6 +105,10 @@ namespace DoubleDouble {
                 return NaN;
             }
 
+            if (IsZero(x)) {
+                return n == 0 ? 1d : 0d;
+            }
+
             if (UseRecurrence(n)) {
                 return Recurrence.BesselI(n, x, scale);
             }
@@ -124,6 +128,17 @@ namespace DoubleDouble {
                 return NaN;
             }
 
+            if (IsZero(x)) {
+                if (IsZero(nu)) {
+                    return 1d;
+                }
+                if (IsPositive(nu) || IsInteger(nu)) {
+                    return 0d;
+                }
+
+                return CopySign(PositiveInfinity, SinPi(-nu));
+            }
+
             if (UseRecurrence(nu)) {
                 return Recurrence.BesselI(nu, x, scale);
             }
@@ -141,6 +156,10 @@ namespace DoubleDouble {
 
             if (IsNegative(x) || IsNaN(x)) {
                 return NaN;
+            }
+
+            if (IsZero(x)) {
+                return PositiveInfinity;
             }
 
             if (UseRecurrence(n)) {
@@ -165,6 +184,10 @@ namespace DoubleDouble {
 
             if (IsNegative(x) || IsNaN(x)) {
                 return NaN;
+            }
+
+            if (IsZero(x)) {
+                return PositiveInfinity;
             }
 
             if (UseRecurrence(nu)) {
@@ -619,6 +642,12 @@ namespace DoubleDouble {
                     }
 
                     private static ddouble BesselKKernel(ddouble nu, ddouble x, int terms) {
+                        ddouble tp = Pow(Ldexp(x, -1), nu);
+                        if (ILogB(tp) < NearZeroExponent || IsZero(x * x)) {
+                            ddouble log_magnitude = LogGamma(nu) * LbE - 1d + nu * (1d - Log2(x));
+                            return Pow2(log_magnitude);
+                        }
+
                         if (!gammadenom_coef_table.TryGetValue(nu, out GammaDenomTable gp)) {
                             gp = new GammaDenomTable(nu);
                             gammadenom_coef_table[nu] = gp;
@@ -630,13 +659,9 @@ namespace DoubleDouble {
 
                         KCoefTable r = k_coef_table;
 
-                        ddouble tp = Pow(Ldexp(x, -1), nu), tn = 1d / tp;
+                        ddouble tn = 1d / tp;
 
                         ddouble x2 = x * x;
-
-                        if (ILogB(tp) < NearZeroExponent || IsZero(x2)) {
-                            return PositiveInfinity;
-                        }
 
                         ddouble c = 0d, u = Pi / Ldexp(SinPi(nu), 1);
 
@@ -670,19 +695,14 @@ namespace DoubleDouble {
                     }
 
                     private static ddouble BesselK0Kernel(ddouble x, int terms) {
-                        K0CoefTable r = k0_coef_table;
-                        ddouble h = -Log(Ldexp(x, -1)) - EulerGamma;
-
-                        if (IsPositiveInfinity(h)) {
-                            return PositiveInfinity;
-                        }
-
                         ddouble x2 = x * x;
 
                         if (IsZero(x2)) {
-                            return PositiveInfinity;
+                            return (1d - Log2(x)) * Ln2 - EulerGamma;
                         }
 
+                        K0CoefTable r = k0_coef_table;
+                        ddouble h = -Log(Ldexp(x, -1)) - EulerGamma;
                         ddouble c = 0d, u = 1d;
 
                         for (int k = 0; k <= terms; k++) {
@@ -699,19 +719,15 @@ namespace DoubleDouble {
                     }
 
                     private static ddouble BesselK1Kernel(ddouble x, int terms) {
-                        K1CoefTable r = k1_coef_table;
-                        ddouble h = Log(Ldexp(x, -1)) + EulerGamma;
-
-                        if (IsNegativeInfinity(h)) {
-                            return PositiveInfinity;
-                        }
-
                         ddouble x2 = x * x;
 
                         if (IsZero(x2)) {
-                            return PositiveInfinity;
+                            (int exponent, ddouble mantissa) = Frexp(x);
+                            return Ldexp(Rcp(mantissa), -exponent);
                         }
 
+                        K1CoefTable r = k1_coef_table;
+                        ddouble h = Log(Ldexp(x, -1)) + EulerGamma;
                         ddouble c = 1d / x, u = Ldexp(x, -1);
 
                         for (int k = 0; k <= terms; k++) {
@@ -1155,7 +1171,9 @@ namespace DoubleDouble {
 
                         ddouble c = hankel.BesselICoef(x);
 
-                        ddouble y = Sqrt(1d / Ldexp(Pi * x, 1)) * c;
+                        ddouble y = ILogB(x) >= 512
+                            ? Sqrt(Ldexp(RcpPi, -1)) / Sqrt(x) * c
+                            : Sqrt(1d / Ldexp(Pi * x, 1)) * c;
 
                         if (IsPositiveInfinity(x) || IsZero(y)) {
                             return scale ? PlusZero : PositiveInfinity;
@@ -1179,7 +1197,9 @@ namespace DoubleDouble {
 
                         ddouble c = hankel.BesselKCoef(x);
 
-                        ddouble y = Sqrt(Pi / Ldexp(x, 1)) * c;
+                        ddouble y = ILogB(x) >= 512
+                            ? Sqrt(Ldexp(Pi, -1)) / Sqrt(x) * c
+                            : Sqrt(Pi / Ldexp(x, 1)) * c;
 
                         if (IsPositiveInfinity(x) || IsZero(y)) {
                             return PlusZero;
@@ -2126,15 +2146,20 @@ namespace DoubleDouble {
 
                     private static ddouble BesselKNearZeroNu(ddouble alpha, ddouble x, int terms) {
                         ddouble alpha2 = alpha * alpha;
-                        ddouble s = 1d / x, t = Log(Ldexp(s, 1)), mu = alpha * t;
+                        ddouble t = (1d - Log2(x)) * Ln2, mu = alpha * t;
                         (ddouble g1, ddouble g2) = Gamma12(alpha);
-                        (ddouble gp, ddouble gm) = GammaPM(alpha);
 
                         ddouble f = (g1 * Cosh(mu) + g2 * t * Sinhc(mu)) / Sinc(alpha);
+                        ddouble v = Ldexp(x * x, -2);
+                        if (IsZero(v)) {
+                            return f;
+                        }
+
+                        (ddouble gp, ddouble gm) = GammaPM(alpha);
                         ddouble r = Pow(Ldexp(x, -1), alpha);
                         ddouble p = gp / Ldexp(r, 1), q = gm * Ldexp(r, -1);
 
-                        ddouble c = f, v = Ldexp(x * x, -2), u = v;
+                        ddouble c = f, u = v;
 
                         for (int k = 1; k <= terms; k++) {
                             f = (k * f + p + q) / (k * k - alpha2);
@@ -2153,6 +2178,13 @@ namespace DoubleDouble {
                     }
 
                     private static ddouble BesselKNearOneNu(ddouble alpha, ddouble x, int terms) {
+                        if (ILogB(x) < -538) {
+                            (int exponent, ddouble mantissa) = Frexp(x);
+                            (ddouble gamma, _) = GammaPM(alpha);
+                            ddouble power = Pow2(alpha * (1d - Log2(x)));
+                            return Ldexp(gamma * power / mantissa, -exponent);
+                        }
+
                         ddouble alpha2 = alpha * alpha;
                         ddouble s = 1d / x, t = Log(Ldexp(s, 1)), mu = alpha * t;
                         (ddouble g1, ddouble g2) = Gamma12(alpha);
@@ -2381,6 +2413,19 @@ namespace DoubleDouble {
                             return y1;
                         }
                         else {
+                            if (x > 0d && ILogB(x) < -48) {
+                                (ddouble sin, ddouble cos) = SinCosPi(nu_abs);
+                                ddouble j = sin * Recurrence.BesselJ(nu_abs, x);
+                                if (IsZero(cos)) {
+                                    return j;
+                                }
+
+                                // The next term of the dominant small-argument series is of relative order x^2.
+                                ddouble log_magnitude = Log2(Abs(cos)) + LogGamma(nu_abs) * LbE
+                                                     + nu_abs * (1d - Log2(x)) - Log2(Pi);
+                                return CopySign(Pow2(log_magnitude), -cos) + j;
+                            }
+
                             if (NearlyInteger(nu + 0.5d, out int n_p5)) {
                                 ddouble y = Recurrence.BesselJ(-nu, x);
 

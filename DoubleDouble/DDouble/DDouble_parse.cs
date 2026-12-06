@@ -16,7 +16,7 @@ namespace DoubleDouble {
         public static ddouble Parse(string s) => ParseText(s.AsSpan(0, s.Length));
 
         public static bool TryParse(string s, out ddouble result) =>
-            TryParseText(s.AsSpan(0, s.Length), out result) == ParseStatus.Success;
+            TryParseText(s.AsSpan(), out result) == ParseStatus.Success;
 
         private static ddouble ParseText(ReadOnlySpan<char> s) {
             return TryParseText(s, out ddouble result) switch {
@@ -35,6 +35,14 @@ namespace DoubleDouble {
                 return TryParseIrregular(s, out result);
             }
 
+            // The numeric grammar accepts a single final LF through the regex end anchor.
+            if (s[^1] == '\n') {
+                if (!parse_regex.IsMatch(s)) {
+                    return TryParseIrregular(s, out result);
+                }
+                s = s[..^1];
+            }
+
             int sign = s[0] == '-' ? -1 : 1;
             ReadOnlySpan<char> unsigned = s[0] is '+' or '-' ? s[1..] : s;
             int exponent_index = unsigned.IndexOfAny('e', 'E');
@@ -48,7 +56,7 @@ namespace DoubleDouble {
 
             bool ascii = IsAsciiDigits(integer) && (point_index < 0 || IsAsciiDigits(fraction)) &&
                 (exponent_index < 0 || IsAsciiDigits(exponent_digits));
-            // Preserve the original grammar for Unicode decimal digits and the final newline.
+            // Preserve the original grammar for Unicode decimal digits.
             if (!ascii && !parse_regex.IsMatch(s)) {
                 return TryParseIrregular(s, out result);
             }
@@ -105,8 +113,17 @@ namespace DoubleDouble {
                 }
             }
 
-            exponent_dec = checked(exponent_dec + point_position - leading_zeros);
-            result = FromStringCore(sign, exponent_dec, mantissa_dec, digits);
+            long effective_exponent = (long)exponent_dec + point_position - leading_zeros;
+            if (mantissa_dec == UInt128.Zero || effective_exponent < -324) {
+                result = sign > 0 ? Zero : MinusZero;
+            }
+            else if (effective_exponent > 308) {
+                result = sign > 0 ? PositiveInfinity : NegativeInfinity;
+            }
+            else {
+                result = FromStringCore(sign, (int)effective_exponent, mantissa_dec, digits);
+            }
+
             return ParseStatus.Success;
         }
 

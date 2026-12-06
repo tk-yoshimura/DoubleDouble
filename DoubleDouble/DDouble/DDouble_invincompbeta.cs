@@ -22,11 +22,70 @@ namespace DoubleDouble {
                 return 1d;
             }
 
+            if (a == 1d && IsFinite(b)) {
+                if (b == 2d && x <= 0.5d) {
+                    return x / (1d + Sqrt(1d - x));
+                }
+                if (b == 2d) {
+                    return 1d - Sqrt(1d - x);
+                }
+                return -Expm1(Log1p(-x) / b);
+            }
+            if (b == 1d && IsFinite(a)) {
+                ddouble power = Log2(x) / a;
+                return power > -0.125d ? 1d + Pow2m1(power) : Pow2(power);
+            }
+
+            if (ILogB(x) < -32 && InverseIncompleteBetaUtil.TryLowerTail(a, b, x, out ddouble lower)) {
+                return lower;
+            }
+
+            ddouble upper = 1d - x;
+            if (ILogB(upper) < -32 && InverseIncompleteBetaUtil.TryLowerTail(b, a, upper, out ddouble complement)) {
+                return 1d - complement;
+            }
+
             return InverseIncompleteBetaUtil.Kernel(a, b, x, Log(x), Log1p(-x));
         }
 
         internal static class InverseIncompleteBetaUtil {
             const int RootFindMaxIter = 64;
+
+            public static bool TryLowerTail(ddouble a, ddouble b, ddouble p, out ddouble x) {
+                ddouble seed = (Log2(p) + (LogBeta(a, b) + Log(a)) * LbE) / a;
+                ddouble max_log_x = Log2((a + 1d) / (a + b + 2d));
+                x = Zero;
+                if (!(seed < max_log_x - 1d)) {
+                    return false;
+                }
+                if (seed <= -1080d) {
+                    return true;
+                }
+
+                ddouble log_x = seed;
+                for (int i = 0; i < RootFindMaxIter; i++) {
+                    x = Pow2(log_x);
+                    ddouble f = IncompleteBetaCFrac.Value(x, a, b);
+                    ddouble residual = a * (log_x - seed) + b * Log1p(-x) * LbE - Log2(f / a);
+                    ddouble step = residual * (1d - x) / f;
+                    if (!IsFinite(step)) {
+                        return false;
+                    }
+
+                    ddouble next = log_x - Clamp(step, -4d, 4d);
+                    if (next >= max_log_x) {
+                        return false;
+                    }
+                    if (next == log_x || Abs(step) <= Abs(log_x) * 5e-32) {
+                        x = Pow2(next);
+                        return true;
+                    }
+
+                    log_x = next;
+                }
+
+                return false;
+            }
 
             public static ddouble Kernel(ddouble a, ddouble b, ddouble p, ddouble lnp_lower, ddouble lnp_upper) {
                 double thr = (a.hi + 1d) / (a.hi + b.hi + 1d);

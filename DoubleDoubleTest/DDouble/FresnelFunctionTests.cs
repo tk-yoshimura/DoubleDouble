@@ -17,9 +17,45 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.AlmostEqual(expected_f, ddouble.FresnelF(x), 2e-29);
             PrecisionAssert.AlmostEqual(expected_g, ddouble.FresnelG(x), 2e-29);
-            //TODO CHECK FresnelF(double.MaxValue) returns zero. The leading term is about 1.77e-309.
-            //TODO CHECK FresnelG(2^345) returns zero. The leading term is about 2.75e-313.
-            //TODO CHECK At x = -2^600, FresnelF and FresnelG return NaN. The even-integer phase gives values near 1.
+        }
+
+        [TestMethod]
+        [DataRow(0, 1d, 1d)]
+        [DataRow(1, 1d, -1d)]
+        [DataRow(-1, -1d, 1d)]
+        public void FresnelAuxiliaryFunctionsReduceOverflowingPhaseTest(int offset_sign, double expected_f, double expected_g) {
+            ddouble x = new ddouble(-double.ScaleB(1d, 600), double.ScaleB(offset_sign, -601));
+            PrecisionAssert.AlmostEqual(expected_f, ddouble.FresnelF(x), 1e-29);
+            PrecisionAssert.AlmostEqual(expected_g, ddouble.FresnelG(x), 1e-29);
+        }
+
+        [TestMethod]
+        public void FresnelGPreservesSmallPhaseAfterQuarterTurnTest() {
+            ddouble x = new ddouble(-double.ScaleB(1d, 511), double.ScaleB(1d, -513));
+            ddouble expected = ddouble.Ldexp(ddouble.Pi * ddouble.Sqrt(2d), -1027);
+            Assert.AreEqual(expected, ddouble.FresnelG(x));
+        }
+
+        [TestMethod]
+        public void FresnelFLargeArgumentSubnormalTailTest() {
+            // Round 1 / (pi * x) to units of double.Epsilon.
+            const double expected = 358_385_071_201_416d * double.Epsilon;
+            Assert.AreEqual((ddouble)expected, ddouble.FresnelF(double.MaxValue));
+            Assert.AreEqual((ddouble)expected, ddouble.FresnelF(double.BitDecrement(double.MaxValue)));
+            Assert.AreEqual((ddouble)expected, ddouble.FresnelF(ddouble.MaxValue));
+            ddouble normal_tail = ddouble.FresnelF(double.ScaleB(1d, 900));
+            PrecisionAssert.AlmostEqual(1d / ddouble.Pi, ddouble.Ldexp(normal_tail, 900), 1e-29);
+        }
+
+        [TestMethod]
+        [DataRow(341, 228_155_022_448_185d)]
+        [DataRow(342, 28_519_377_806_023d)]
+        [DataRow(345, 55_701_909_777d)]
+        [DataRow(357, 1d)]
+        [DataRow(358, 0d)]
+        public void FresnelGLargeArgumentSubnormalTailTest(int exponent, double units) {
+            // Round 1 / (pi^2 * x^3) to units of double.Epsilon.
+            Assert.AreEqual((ddouble)(units * double.Epsilon), ddouble.FresnelG(double.ScaleB(1d, exponent)));
         }
 
         [TestMethod]
@@ -1064,7 +1100,6 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.IsNaN(ddouble.FresnelF(ddouble.NaN));
             PrecisionAssert.AreEqual(0d, ddouble.FresnelF(ddouble.PositiveInfinity));
-            PrecisionAssert.AreEqual(0d, ddouble.FresnelF(ddouble.MaxValue));
             PrecisionAssert.IsNaN(ddouble.FresnelF(ddouble.NegativeInfinity));
         }
 

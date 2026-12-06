@@ -11,7 +11,15 @@ namespace DoubleDouble {
         }
 
         public static explicit operator float(ddouble v) {
-            return (float)v.hi;
+            if (v.lo == 0d || !IsFinite(v)) {
+                return (float)v.hi;
+            }
+
+            BigInteger magnitude = BigInteger.Abs(v.BinaryUnits());
+            int shift = int.Max(BinaryRounding.UnitExponent - 149, (int)magnitude.GetBitLength() - 24);
+            BigInteger significand = BinaryRounding.Round(magnitude, BigInteger.One << shift);
+            float result = (float)double.ScaleB((double)significand, shift - BinaryRounding.UnitExponent);
+            return IsNegative(v) ? -result : result;
         }
 
         public static implicit operator ddouble(int n) {
@@ -166,25 +174,11 @@ namespace DoubleDouble {
         }
 
         public static explicit operator decimal(ddouble v) {
-            const int digits = 28;
-
-            (int sign, int exponent, UInt128 num) = v.ToStringCore(digits);
-
-            exponent -= digits;
-
-            while (exponent < 0 && num % 10 == 0) {
-                exponent++;
-                num /= 10;
+            if (!IsFinite(v)) {
+                throw new OverflowException();
             }
 
-            decimal d = new decimal(
-                unchecked((Int32)num.E0),
-                unchecked((Int32)num.E1),
-                unchecked((Int32)num.E2),
-                isNegative: sign < 0, scale: checked((byte)(-exponent))
-            );
-
-            return d;
+            return BinaryRounding.ToDecimal(BigInteger.Abs(v.BinaryUnits()), IsNegative(v));
         }
 
         public static implicit operator ddouble((int sign, int exponent, UInt64 hi, UInt64 lo) bits) {

@@ -730,11 +730,11 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(-1, -1d)]
         public void PolylogNegativeOrdersWithLargeNegativeInputTest(int order, double sign) {
             // For these orders the leading terms at -Infinity alternate between -1/x and 1/x.
-            double x = -double.ScaleB(1d, 200);
-            ddouble expected = double.ScaleB(sign, -200);
-
-            PrecisionAssert.AlmostEqual(expected, ddouble.Polylog(order, x), 1e-30);
-            //TODO CHECK At x = -2^512, orders -4 through -1 return zero. The expected magnitudes are 2^-512.
+            foreach (int exponent in new int[] { 128, 129, 200, 512 }) {
+                double x = -double.ScaleB(1d, exponent);
+                ddouble expected = double.ScaleB(sign, -exponent);
+                PrecisionAssert.AlmostEqual(expected, ddouble.Polylog(order, x), 1e-30);
+            }
         }
 
         [TestMethod]

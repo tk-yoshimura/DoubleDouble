@@ -10,13 +10,15 @@ namespace DoubleDouble {
                 return 0d;
             }
 
-            int scale;
-            (scale, (x, y)) = AdjustScale(exp: 0, (x, y));
-            ddouble kappa = Pow2(Ldexp(scale, -1));
-
-            if (y <= Eps) {
+            if (IsZero(y)) {
                 return PositiveInfinity;
             }
+
+            (int scale, (ddouble xn, ddouble yn)) = AdjustScale(exp: 0, (x, y));
+            ddouble sqrtx = CarlsonNormalizedRoot(x, xn, scale);
+            ddouble sqrty = CarlsonNormalizedRoot(y, yn, scale);
+            (x, y) = (xn, yn);
+            ddouble kappa = Pow2(Ldexp(scale, -1));
 
             const int max_iters = 64;
 
@@ -24,9 +26,9 @@ namespace DoubleDouble {
             ddouble eps_prev = NaN;
 
             for (int i = 0; i <= max_iters; i++) {
-                (ddouble sqrtx, ddouble sqrty) = (
-                    Sqrt(x), Sqrt(y)
-                );
+                if (i > 0) {
+                    (sqrtx, sqrty) = (Sqrt(x), Sqrt(y));
+                }
 
                 ddouble lambda = y + Ldexp(sqrtx * sqrty, 1);
 
@@ -40,7 +42,7 @@ namespace DoubleDouble {
 
                     ddouble eps = Abs(s);
 
-                    if (eps < 6e-6 || IsNaN(eps) || eps_prev <= eps) {
+                    if (eps < 6e-6 || IsNaN(eps) || (eps < 0.5d && eps_prev <= eps)) {
                         break;
                     }
                     eps_prev = eps;
@@ -131,13 +133,16 @@ namespace DoubleDouble {
                 return 0d;
             }
 
-            int scale;
-            (scale, (x, y, z)) = AdjustScale(exp: 0, (x, y, z));
-            ddouble kappa = Pow2(Ldexp(scale, -1));
-
-            if ((x <= Eps && y <= Eps) || (y <= Eps && z <= Eps) || (z <= Eps && x <= Eps)) {
+            if ((IsZero(x) && IsZero(y)) || (IsZero(y) && IsZero(z)) || (IsZero(z) && IsZero(x))) {
                 return PositiveInfinity;
             }
+
+            (int scale, (ddouble xn, ddouble yn, ddouble zn)) = AdjustScale(exp: 0, (x, y, z));
+            ddouble sqrtx = CarlsonNormalizedRoot(x, xn, scale);
+            ddouble sqrty = CarlsonNormalizedRoot(y, yn, scale);
+            ddouble sqrtz = CarlsonNormalizedRoot(z, zn, scale);
+            (x, y, z) = (xn, yn, zn);
+            ddouble kappa = Pow2(Ldexp(scale, -1));
 
             const int max_iters = 64;
 
@@ -145,9 +150,9 @@ namespace DoubleDouble {
             ddouble eps_prev = NaN;
 
             for (int i = 0; i <= max_iters; i++) {
-                (ddouble sqrtx, ddouble sqrty, ddouble sqrtz) = (
-                    Sqrt(x), Sqrt(y), Sqrt(z)
-                );
+                if (i > 0) {
+                    (sqrtx, sqrty, sqrtz) = (Sqrt(x), Sqrt(y), Sqrt(z));
+                }
 
                 ddouble lambda = (sqrtx + sqrtz) * sqrty + sqrtx * sqrtz;
 
@@ -161,7 +166,7 @@ namespace DoubleDouble {
 
                     ddouble eps = Max(Abs(xd), Abs(yd), Abs(zd));
 
-                    if (eps < 1e-5 || IsNaN(eps) || eps_prev <= eps) {
+                    if (eps < 1e-5 || IsNaN(eps) || (eps < 0.5d && eps_prev <= eps)) {
                         i = max_iters;
                         break;
                     }
@@ -194,13 +199,16 @@ namespace DoubleDouble {
                 return 0d;
             }
 
-            int scale;
-            (scale, (x, y, z, rho)) = AdjustScale(exp: 0, (x, y, z, rho));
-            ddouble kappa = Pow2(Ldexp(scale * 3, -1));
-
-            if ((x <= Eps && y <= Eps) || (y <= Eps && z <= Eps) || (z <= Eps && x <= Eps)) {
+            if (IsZero(rho) || (IsZero(x) && IsZero(y)) || (IsZero(y) && IsZero(z)) || (IsZero(z) && IsZero(x))) {
                 return PositiveInfinity;
             }
+
+            (int scale, (ddouble xn, ddouble yn, ddouble zn, ddouble rhon)) = AdjustScale(exp: 0, (x, y, z, rho));
+            ddouble sqrtx = CarlsonNormalizedRoot(x, xn, scale);
+            ddouble sqrty = CarlsonNormalizedRoot(y, yn, scale);
+            ddouble sqrtz = CarlsonNormalizedRoot(z, zn, scale);
+            (x, y, z, rho) = (xn, yn, zn, rhon);
+            ddouble kappa = Pow2(Ldexp(scale * 3, -1));
 
             const int max_iters = 64;
 
@@ -211,7 +219,9 @@ namespace DoubleDouble {
             ddouble eps_prev = NaN;
 
             for (int i = 0; i <= max_iters; i++) {
-                (ddouble sqrtx, ddouble sqrty, ddouble sqrtz) = (Sqrt(x), Sqrt(y), Sqrt(z));
+                if (i > 0) {
+                    (sqrtx, sqrty, sqrtz) = (Sqrt(x), Sqrt(y), Sqrt(z));
+                }
 
                 ddouble lambda = (sqrtx + sqrtz) * sqrty + sqrtx * sqrtz;
                 ddouble alpha = Square(rho * (sqrtx + sqrty + sqrtz) + (sqrtx * sqrty * sqrtz));
@@ -230,7 +240,7 @@ namespace DoubleDouble {
 
                     ddouble eps = Max(Abs(xd), Abs(yd), Abs(zd), Abs(rhod));
 
-                    if (eps < 8e-6 || IsNaN(eps) || eps_prev <= eps) {
+                    if (eps < 8e-6 || IsNaN(eps) || (eps < 0.5d && eps_prev <= eps)) {
                         i = max_iters;
                         break;
                     }
@@ -249,6 +259,13 @@ namespace DoubleDouble {
 
             return v;
         }
+
+        private static ddouble CarlsonNormalizedRoot(ddouble original, ddouble scaled, int scale) {
+            return !IsZero(original) && ILogB(scaled) < -970
+                ? Sqrt(original) * Pow2(Ldexp(scale, -1))
+                : Sqrt(scaled);
+        }
+
 
         public static ddouble CarlsonRG(ddouble x, ddouble y, ddouble z) {
             if (!(x >= 0d) || !(y >= 0d) || !(z >= 0d)) {

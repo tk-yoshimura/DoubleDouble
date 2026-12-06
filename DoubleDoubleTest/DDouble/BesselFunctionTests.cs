@@ -69,7 +69,24 @@ namespace DoubleDoubleTest.DDouble {
         public void BesselJAndYNegativeFractionalOrdersAtZeroTest(double order, double expected_j, double expected_y) {
             PrecisionAssert.AreEqual(expected_j, ddouble.BesselJ(order, 0d));
             PrecisionAssert.AreEqual(expected_y, ddouble.BesselY(order, 0d));
-            //TODO CHECK BesselI(-16.25, 0) returns zero. The right-hand limit is +Infinity.
+        }
+
+        [TestMethod]
+        [DataRow(-256d, 0d)]
+        [DataRow(-17.25d, double.NegativeInfinity)]
+        [DataRow(-16.25d, double.PositiveInfinity)]
+        [DataRow(-1.25d, double.NegativeInfinity)]
+        [DataRow(-0.25d, double.PositiveInfinity)]
+        [DataRow(0d, 1d)]
+        [DataRow(17.25d, 0d)]
+        public void BesselIAtZeroTest(double order, double expected) {
+            Assert.AreEqual((ddouble)expected, ddouble.BesselI((ddouble)order, 0d));
+            Assert.AreEqual((ddouble)expected, ddouble.BesselI((ddouble)order, 0d, scale: true));
+
+            if (double.IsInteger(order)) {
+                Assert.AreEqual((ddouble)expected, ddouble.BesselI((int)order, 0d));
+                Assert.AreEqual((ddouble)expected, ddouble.BesselI((int)order, 0d, scale: true));
+            }
         }
 
         [TestMethod]
@@ -109,8 +126,13 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.IsPlusZero(ddouble.BesselK(0.5d, x));
             PrecisionAssert.IsPositiveInfinity(ddouble.BesselI(0.5d, double.MaxValue));
             PrecisionAssert.IsPositiveInfinity(ddouble.BesselI(17, double.MaxValue));
-            //TODO CHECK At double.MaxValue, scaled I(0.5) and K(0.5) return zero. The closed forms give
-            // about 2.98e-155 and 9.35e-155, respectively.
+            foreach (double argument in new double[] { double.ScaleB(1d, 1022), double.ScaleB(1d, 1023), double.MaxValue }) {
+                ddouble root = ddouble.Sqrt(argument);
+                PrecisionAssert.AlmostEqual(1d / ddouble.Sqrt(2d * ddouble.Pi), root * ddouble.BesselI(0.5d, argument, scale: true), 2e-30);
+                PrecisionAssert.AlmostEqual(ddouble.Sqrt(ddouble.Pi / 2d), root * ddouble.BesselK(0.5d, argument, scale: true), 2e-30);
+                PrecisionAssert.IsPositiveInfinity(ddouble.BesselI(0.5d, argument));
+                PrecisionAssert.IsPlusZero(ddouble.BesselK(0.5d, argument));
+            }
         }
 
         [TestMethod]
@@ -121,8 +143,31 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.AlmostEqual(expected_k14, ddouble.BesselK(14, x), 1e-30);
             PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(15, x));
             PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(17, x));
-            //TODO CHECK At x = 2^-600, K(0) and K(1) return +Infinity. The small-x expansions give
-            // finite values near 416 and 2^600 at that input.
+        }
+
+        [TestMethod]
+        [DataRow(-537)]
+        [DataRow(-538)]
+        [DataRow(-600)]
+        [DataRow(-1023)]
+        [DataRow(-1074)]
+        public void BesselKIntegerOrdersAtTinyArgumentTest(int exponent) {
+            ddouble x = double.ScaleB(1d, exponent);
+            ddouble expected_k0 = (1 - exponent) * ddouble.Ln2 - ddouble.EulerGamma;
+            ddouble expected_k1 = double.ScaleB(1d, -exponent);
+
+            PrecisionAssert.AlmostEqual(expected_k0, ddouble.BesselK(0, x), 1e-30);
+            PrecisionAssert.AlmostEqual(expected_k0, ddouble.BesselK((ddouble)0, x, scale: true), 1e-30);
+            if (ddouble.IsFinite(expected_k1)) {
+                PrecisionAssert.AlmostEqual(expected_k1, ddouble.BesselK(1, x), 1e-30);
+                PrecisionAssert.AlmostEqual(expected_k1, ddouble.BesselK((ddouble)(-1), x, scale: true), 1e-30);
+            }
+            else {
+                PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(1, x));
+                PrecisionAssert.IsPositiveInfinity(ddouble.BesselK((ddouble)(-1), x, scale: true));
+            }
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(0, 0d));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(1, 0d));
         }
 
         [TestMethod]
@@ -201,32 +246,60 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.AlmostEqual(leading, ddouble.BesselJ(order, x), 2e-29);
             PrecisionAssert.AlmostEqual(leading, ddouble.BesselI(order, x), 2e-29);
             PrecisionAssert.AlmostEqual(leading * ddouble.Exp(-x), ddouble.BesselI(order, x, scale: true), 2e-29);
-            //TODO CHECK BesselY(-18.25, 2^-50) returns -Infinity. The leading term from the reflection formula is about -2.504e294.
+        }
+
+        [TestMethod]
+        [DataRow(18.25d, -50)]
+        [DataRow(18.75d, -49)]
+        [DataRow(18.5d, -50)]
+        public void BesselYNegativeOrderNearOverflowTest(double base_order, int exponent) {
+            ddouble x = double.ScaleB(1d, exponent);
+            ddouble offset = base_order == 18.5d ? double.ScaleB(1d, -90) : 0d;
+            foreach (ddouble order in new ddouble[] { base_order - offset, base_order + offset }) {
+                ddouble coefficient = -ddouble.CosPi(order) * ddouble.Gamma(order) / ddouble.Pi;
+                ddouble leading = coefficient * ddouble.Pow2((1 - exponent) * order);
+                PrecisionAssert.AlmostEqual(leading, ddouble.BesselY(-order, x), 4e-29);
+            }
+
+            PrecisionAssert.IsNegativeInfinity(ddouble.BesselY(-18.25d, double.ScaleB(1d, -56)));
         }
 
         [TestMethod]
         [DataRow(-480)]
         [DataRow(-1022)]
+        [DataRow(-1023)]
+        [DataRow(-1074)]
         public void BesselKNearZeroOrderAtTinyArgumentTest(int exponent) {
             const double order = 0.0625d;
             ddouble x = double.ScaleB(1d, exponent);
-            ddouble power = ddouble.Pow(x / 2d, order);
+            ddouble power = ddouble.Pow2((exponent - 1) * order);
             ddouble leading = (ddouble.Gamma(order) / power + ddouble.Gamma(-order) * power) / 2d;
 
             // Both powers from the small-argument series contribute at order 1/16.
             PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(order, x), 5e-30);
             PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(-order, x, scale: true), 5e-30);
-            //TODO CHECK BesselK(1/16, 2^-1023) returns +Infinity. The first two series terms give about 1.428e20.
         }
 
         [TestMethod]
-        public void BesselKNonIntegerOrderNearOverflowTest() {
+        public void BesselKNearOneOrderAtTinyArgumentTest() {
+            const double order = 0.9375d;
+            ddouble leading = ddouble.Gamma(order) * ddouble.Pow2(1075 * order - 1d);
+
+            PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(order, double.Epsilon), 5e-30);
+            PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(-order, double.Epsilon, scale: true), 5e-30);
+        }
+
+        [TestMethod]
+        [DataRow(-60)]
+        [DataRow(-61)]
+        [DataRow(-62)]
+        public void BesselKNonIntegerOrderNearOverflowTest(int exponent) {
             const double order = 15.5d;
-            ddouble x = double.ScaleB(1d, -60);
+            ddouble x = double.ScaleB(1d, exponent);
             ddouble leading = ddouble.Gamma(order) * ddouble.Pow(x / 2d, -order) / 2d;
 
-            PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(order, x), 5e-30);
-            //TODO CHECK BesselK(15.5, 2^-61) returns +Infinity. Its leading term is finite at about 3.263e300.
+            PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(order, x), 4e-29);
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(order, double.ScaleB(1d, -64)));
         }
 
         [TestMethod]

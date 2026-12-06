@@ -16,7 +16,6 @@ namespace DoubleDoubleTest.DDouble {
 
         [TestMethod]
         public void BetaTest() {
-            //TODO CHECK Beta(2^180, 1) returns 1. The defining integral equals 2^-180.
             foreach (ddouble b in tests_ab) {
                 foreach (ddouble a in tests_ab) {
                     Console.WriteLine($"{a},{b}");
@@ -153,6 +152,7 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(-120)]
         [DataRow(-300)]
         [DataRow(-600)]
+        [DataRow(-1000)]
         public void InverseIncompleteBetaSmallProbabilityTest(int exponent) {
             ddouble probability = double.ScaleB(1d, exponent);
             ddouble expected_21 = ddouble.Sqrt(probability);
@@ -160,7 +160,43 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.AlmostEqual(expected_21, ddouble.InverseIncompleteBeta(probability, 2d, 1d), 2e-29);
             PrecisionAssert.AlmostEqual(expected_12, ddouble.InverseIncompleteBeta(probability, 1d, 2d), 2e-29);
-            //TODO CHECK At p = 2^-1000 and (a, b) = (1, 2), the result is about 0.187 times the closed-form value.
+        }
+
+        [TestMethod]
+        [DataRow(128)]
+        [DataRow(180)]
+        public void BetaWithHighlyUnequalShapesTest(int exponent) {
+            ddouble a = double.ScaleB(1d, exponent);
+            foreach (int b in new int[] { 1, 2, 3 }) {
+                ddouble expected = ddouble.Factorial[b - 1];
+                for (int k = 0; k < b; k++) {
+                    expected /= a + k;
+                }
+
+                PrecisionAssert.AlmostEqual(expected, ddouble.Beta(a, b), 2e-29);
+                PrecisionAssert.AlmostEqual(expected, ddouble.Beta(b, a), 2e-29);
+                PrecisionAssert.AlmostEqual(ddouble.Log(expected), ddouble.LogBeta(a, b), 2e-29);
+            }
+
+            ddouble quantile = ddouble.InverseIncompleteBeta(0.5d, a, 1d);
+            // The complement occupies the single low binary64 component of the quantile.
+            PrecisionAssert.AlmostEqual(ddouble.Ln2, (1d - quantile) * a, 2e-16);
+            PrecisionAssert.AlmostEqual(0.5d, ddouble.IncompleteBetaRegularized(quantile, a, 1d), 2e-16);
+        }
+
+        [TestMethod]
+        [DataRow(-100)]
+        [DataRow(-300)]
+        [DataRow(-1000)]
+        public void InverseIncompleteBetaGeneralShapeExtremeTailsTest(int exponent) {
+            ddouble p = double.ScaleB(1d, exponent);
+            ddouble lower = ddouble.InverseIncompleteBeta(p, 2d, 3d);
+            ddouble complement = 1d - ddouble.InverseIncompleteBeta(1d - p, 3d, 2d);
+            // I_x(2,3) = x^2(6 - 8x + 3x^2).
+            int scale = -exponent / 2;
+            ddouble lower_scaled = ddouble.Ldexp(lower, scale), upper_scaled = ddouble.Ldexp(complement, scale);
+            PrecisionAssert.AlmostEqual(1d, lower_scaled * lower_scaled * (6d + lower * (-8d + 3d * lower)), 3e-29);
+            PrecisionAssert.AlmostEqual(1d, upper_scaled * upper_scaled * (6d + complement * (-8d + 3d * complement)), 3e-16);
         }
 
         [TestMethod]
@@ -175,12 +211,14 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
-        public void InverseIncompleteBetaExtremeUpperTailStaysInsideDomainTest() {
-            ddouble tail = double.ScaleB(1d, -300);
+        [DataRow(-300)]
+        [DataRow(-1000)]
+        public void InverseIncompleteBetaExtremeUpperTailStaysInsideDomainTest(int exponent) {
+            ddouble tail = double.ScaleB(1d, exponent);
             ddouble value = ddouble.InverseIncompleteBeta(1d - tail, 1d, 2d);
 
             Assert.IsTrue(value > 0d && value < 1d);
-            //TODO CHECK At this input, 1 - value is 2^-128. The closed form gives 2^-150.
+            PrecisionAssert.AlmostEqual(ddouble.Sqrt(tail), 1d - value, 2e-29);
         }
 
         [TestMethod]

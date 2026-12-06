@@ -10,16 +10,34 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(-100)]
         [DataRow(-140)]
         [DataRow(-170)]
+        [DataRow(-172)]
+        [DataRow(-1024)]
+        [DataRow(-1074)]
         public void ZetaAndEtaAtLargeNegativeEvenIntegersTest(int argument) {
-            Assert.AreEqual(ddouble.Zero, ddouble.RiemannZeta(argument));
-            Assert.AreEqual(ddouble.Zero, ddouble.DirichletEta(argument));
-            //TODO CHECK Zeta(-172) returns NaN. The negative even integer is a trivial zero.
+            PrecisionAssert.IsMinusZero(ddouble.RiemannZeta(argument));
+            PrecisionAssert.IsPlusZero(ddouble.DirichletEta(argument));
+        }
+
+        [TestMethod]
+        public void ZetaAndEtaNearTrivialZeroTest() {
+            const int zero = -172;
+            ddouble offset = double.ScaleB(1d, -100);
+            // Zeta(173) is one to working precision in the reflection formula for the slope.
+            ddouble slope = ddouble.Exp(ddouble.LogGamma(1d - zero) + zero * ddouble.Log(2d * ddouble.Pi) - ddouble.Ln2);
+            foreach (ddouble delta in new ddouble[] { -offset, offset }) {
+                ddouble zeta = delta * slope;
+                PrecisionAssert.AlmostEqual(zeta, ddouble.RiemannZeta(zero + delta), 2e-29);
+                PrecisionAssert.AlmostEqual(-ddouble.Ldexp(zeta, 1 - zero), ddouble.DirichletEta(zero + delta), 2e-29);
+            }
         }
 
         [TestMethod]
         [DataRow(-149, -1)]
         [DataRow(-151, 1)]
         [DataRow(-169, -1)]
+        [DataRow(-171, 1)]
+        [DataRow(-173, -1)]
+        [DataRow(-177, -1)]
         public void ZetaAndEtaAtLargeNegativeOddIntegersTest(int argument, int zetaSign) {
             // Evaluate the reflection formula in log space. Zeta(1 - argument) is within 2^-149 of 1.
             ddouble log_magnitude = ddouble.LogGamma(1d - argument) + argument * ddouble.Log(2d * ddouble.Pi) - ddouble.Log(ddouble.Pi);
@@ -28,7 +46,13 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.AlmostEqual(zeta, ddouble.RiemannZeta(argument), 2e-29);
             PrecisionAssert.AlmostEqual(eta, ddouble.DirichletEta(argument), 2e-29);
-            //TODO CHECK Zeta(-171) returns +Infinity. The log-space reflection formula gives about 1.282e172.
+        }
+
+        [TestMethod]
+        public void ZetaTrueOverflowAtVeryLargeNegativeArgumentsTest() {
+            double scale = -double.ScaleB(1d, 1023);
+            PrecisionAssert.IsPositiveInfinity(ddouble.RiemannZeta(new ddouble(scale, 1d)));
+            PrecisionAssert.IsNegativeInfinity(ddouble.RiemannZeta(new ddouble(scale, -1d)));
         }
 
         [TestMethod]

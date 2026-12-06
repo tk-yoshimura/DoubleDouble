@@ -70,53 +70,11 @@ namespace DoubleDouble {
         }
 
         private static (int exponent, string significand) RoundDecimal(BigInteger magnitude, int digits) {
-            int binary_exponent = (int)magnitude.GetBitLength() - 1 - binary_unit_exponent;
-            int exponent = (int)Math.Floor(binary_exponent * Math.Log10(2d));
-
-            // The binary exponent gives a lower bound. Compare with the next decimal power exactly.
-            int next_exponent = exponent + 1;
-            BigInteger next_power = BigInteger.Pow(10, int.Abs(next_exponent));
-            if (next_exponent >= 0 ? magnitude >= binary_denominator * next_power
-                                   : magnitude * next_power >= binary_denominator) {
-                exponent++;
-            }
-
-            int shift = digits - exponent;
-            BigInteger dividend = magnitude, divisor = binary_denominator;
-            if (shift >= 0) {
-                dividend *= BigInteger.Pow(10, shift);
-            }
-            else {
-                divisor *= BigInteger.Pow(10, -shift);
-            }
-
-            BigInteger rounded = BigInteger.DivRem(dividend, divisor, out BigInteger remainder);
-            if ((remainder << 1) >= divisor) {
-                rounded++;
-            }
-
-            string significand = rounded.ToString(CultureInfo.InvariantCulture);
-            if (significand.Length > digits + 1) {
-                return (exponent + 1, significand[..(digits + 1)]);
-            }
-
-            return (exponent, significand);
+            (int exponent, BigInteger significand) = BinaryRounding.RoundDecimal(magnitude, digits);
+            return (exponent, significand.ToString(CultureInfo.InvariantCulture));
         }
 
-        private BigInteger BinaryUnits() {
-            return BinaryUnits(hi.Hi) + BinaryUnits(hi.Lo) + BinaryUnits(lo.Hi) + BinaryUnits(lo.Lo);
-        }
+        private BigInteger BinaryUnits() => hi.BinaryUnits() + lo.BinaryUnits();
 
-        private static BigInteger BinaryUnits(double value) {
-            (int sign, int exponent, ulong mantissa, bool is_zero) = FloatSplitter.Split(value);
-            if (is_zero) {
-                return BigInteger.Zero;
-            }
-
-            int shift = exponent + binary_unit_exponent - FloatSplitter.MantissaBits;
-            BigInteger units = shift >= 0 ? new BigInteger(mantissa) << shift : mantissa >> -shift;
-
-            return sign < 0 ? -units : units;
-        }
     }
 }

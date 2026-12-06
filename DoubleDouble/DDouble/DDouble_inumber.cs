@@ -63,14 +63,33 @@ namespace DoubleDouble {
         public static bool IsPositive(ddouble value) => double.IsPositive(value.Hi);
         public static bool IsNegative(ddouble value) => double.IsNegative(value.Hi);
 
-        public static bool IsInteger(ddouble value) => Truncate(value) == value;
+        public static bool IsInteger(ddouble value) => IsFinite(value) && Truncate(value) == value;
         public static bool IsEvenInteger(ddouble value) => IsInteger(value) && (Abs(value % 2d) == 0d);
         public static bool IsOddInteger(ddouble value) => IsInteger(value) && (Abs(value % 2d) == 1d);
 
-        public static ddouble MaxMagnitude(ddouble x, ddouble y) => (Abs(x) > Abs(y) || IsNaN(x)) ? x : y;
-        public static ddouble MaxMagnitudeNumber(ddouble x, ddouble y) => (Abs(x) > Abs(y) || IsNaN(y)) ? x : y;
-        public static ddouble MinMagnitude(ddouble x, ddouble y) => (Abs(x) < Abs(y) || IsNaN(x)) ? x : y;
-        public static ddouble MinMagnitudeNumber(ddouble x, ddouble y) => (Abs(x) < Abs(y) || IsNaN(y)) ? x : y;
+        public static ddouble MaxMagnitude(ddouble x, ddouble y) {
+            ddouble ax = Abs(x), ay = Abs(y);
+            return (ax > ay || (ax == ay && IsPositive(x)) || IsNaN(x)) ? x : y;
+        }
+
+        public static ddouble MaxMagnitudeNumber(ddouble x, ddouble y) {
+            if (IsNaN(y)) {
+                return x;
+            }
+            return IsNaN(x) ? y : MaxMagnitude(x, y);
+        }
+
+        public static ddouble MinMagnitude(ddouble x, ddouble y) {
+            ddouble ax = Abs(x), ay = Abs(y);
+            return (ax < ay || (ax == ay && IsNegative(x)) || IsNaN(x)) ? x : y;
+        }
+
+        public static ddouble MinMagnitudeNumber(ddouble x, ddouble y) {
+            if (IsNaN(y)) {
+                return x;
+            }
+            return IsNaN(x) ? y : MinMagnitude(x, y);
+        }
 
         public static ddouble Exp10(ddouble x) => Pow10(x);
         public static ddouble Exp2(ddouble x) => Pow2(x);

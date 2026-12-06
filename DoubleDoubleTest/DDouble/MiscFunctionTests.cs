@@ -153,6 +153,7 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(1, -1, 2)]
         [DataRow(1, 0, 3)]
         [DataRow(1, 1, 3)]
+        [DataRow(-1, -1, 2)]
         [DataRow(-1, 0, 3)]
         [DataRow(-1, 1, 3)]
         public void FrexpNearPowerOfTwoTest(int sign, int side, int expectedExponent) {
@@ -162,7 +163,6 @@ namespace DoubleDoubleTest.DDouble {
             Assert.AreEqual(expectedExponent, exponent);
             Assert.AreEqual(value, ddouble.Ldexp(fraction, exponent));
             Assert.IsTrue(ddouble.Abs(fraction) >= 1d && ddouble.Abs(fraction) < 2d);
-            //TODO CHECK Frexp(-8 + 2^-72) returns exponent 3 and |fraction| < 1. Exponent 2 normalizes the fraction.
         }
 
         [TestMethod]
@@ -178,7 +178,20 @@ namespace DoubleDoubleTest.DDouble {
             Assert.AreEqual((ddouble)(-expected), negative);
             Assert.IsTrue(ddouble.IsPositive(positive));
             Assert.IsTrue(ddouble.IsNegative(negative));
-            //TODO CHECK Ldexp(1 + 2^-54, -1075) returns zero. The low component moves the exact result above the midpoint.
+        }
+
+        [TestMethod]
+        [DataRow(1d, 0d, 1d)]
+        [DataRow(3d, 1d, 2d)]
+        [DataRow(5d, 2d, 3d)]
+        public void LdexpSubnormalMidpointWithLowComponentTest(double midpoint, double below, double above) {
+            double offset = double.ScaleB(1d, -54);
+            ddouble lower = new ddouble(midpoint, -offset), upper = new ddouble(midpoint, offset);
+            Assert.AreEqual((ddouble)(below * double.Epsilon), ddouble.ScaleB(lower, -1075));
+            Assert.AreEqual((ddouble)(above * double.Epsilon), ddouble.ScaleB(upper, -1075));
+            Assert.AreEqual((ddouble)(-below * double.Epsilon), ddouble.ScaleB(-lower, -1075));
+            Assert.AreEqual((ddouble)(-above * double.Epsilon), ddouble.ScaleB(-upper, -1075));
+            Assert.IsTrue(ddouble.IsNegative(ddouble.ScaleB(-lower, -1075)));
         }
 
         [TestMethod]

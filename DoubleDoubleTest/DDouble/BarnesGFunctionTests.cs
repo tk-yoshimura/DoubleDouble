@@ -8,6 +8,7 @@ namespace DoubleDoubleTest.DDouble {
         [TestMethod]
         [DataRow(-160)]
         [DataRow(-500)]
+        [DataRow(-1024)]
         [DataRow(-1074)]
         public void BarnesGLinearTermAtTinyArgumentTest(int exponent) {
             ddouble x = double.ScaleB(1d, exponent);
@@ -15,7 +16,8 @@ namespace DoubleDoubleTest.DDouble {
             // G(x+1) = Gamma(x) G(x) and G(1) = 1, so G(x) is asymptotic to x.
             PrecisionAssert.AlmostEqual(1d, ddouble.Ldexp(ddouble.BarnesG(x), -exponent), 1e-29);
             PrecisionAssert.AlmostEqual(-1d, ddouble.Ldexp(ddouble.BarnesG(-x), -exponent), 1e-29);
-            //TODO CHECK LogBarnesG(2^-1074) returns -Infinity. G is nonzero there, and its logarithm is about -744.44.
+            PrecisionAssert.AlmostEqual(exponent * ddouble.Ln2, ddouble.LogBarnesG(x), 1e-29);
+            PrecisionAssert.IsNegativeInfinity(ddouble.LogBarnesG(0d));
         }
 
         [TestMethod]

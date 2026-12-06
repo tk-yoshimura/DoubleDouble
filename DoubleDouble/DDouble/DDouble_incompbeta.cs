@@ -63,6 +63,13 @@ namespace DoubleDouble {
                 return 1d;
             }
 
+            if (a == 1d && IsFinite(b)) {
+                return b == 2d ? (x <= 0.5d ? x * (2d - x) : 1d - Square(1d - x)) : -Expm1(b * Log1p(-x));
+            }
+            if (b == 1d && IsFinite(a)) {
+                return x > 0.5d ? Pow2(a * Log1p(x - 1d) * LbE) : Pow2(a * Log2(x));
+            }
+
             double thr = (a.hi + 1d) / (a.hi + b.hi + 1d);
             ddouble xr = 1d - x;
 

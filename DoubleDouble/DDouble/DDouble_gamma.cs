@@ -20,6 +20,10 @@ namespace DoubleDouble {
                     return NaN;
                 }
 
+                if (1d - x > Consts.Gamma.FiniteLarge) {
+                    return CopySign(Pow2(ReflectedLogGamma(x, sinpi) * LbE), sinpi);
+                }
+
                 ddouble y = Pi / (sinpi * Gamma(1d - x));
 
                 return y;
@@ -111,6 +115,10 @@ namespace DoubleDouble {
             }
             if (IsPlusZero(x) || IsPositiveInfinity(x)) {
                 return PositiveInfinity;
+            }
+
+            if (ILogB(x) < -64) {
+                return LogGamma(1d + x) - Log(x);
             }
 
             if (x < 0.5d) {
@@ -302,6 +310,11 @@ namespace DoubleDouble {
                 return 0d;
             }
 
+            if (x < 1d - Consts.Gamma.FiniteLarge) {
+                ddouble sinpi = SinPi(x);
+                return IsZero(sinpi) ? Zero : CopySign(Pow2(-ReflectedLogGamma(x, sinpi) * LbE), sinpi);
+            }
+
             if (IsFinite(x) && ILogB(x) < -64) {
                 ddouble y = x * (1d + x * EulerGamma);
                 return y;
@@ -312,11 +325,12 @@ namespace DoubleDouble {
                 return y;
             }
             else {
-                ddouble c = (139d + 180d * x * (1d + 24d * x * (-1d + 12d * x))) / (51840d * Sqrt(Ldexp(Pi, 1)) * Pow(Sqrt(x), 5));
-                ddouble y = Pow2(x * (LbE - Log2(x))) * c;
-                return y;
+                return Pow2(-LogGamma(x) * LbE);
             }
         }
+
+        private static ddouble ReflectedLogGamma(ddouble x, ddouble sinpi) =>
+            Log(Pi) - Log(Abs(sinpi)) - LogGamma(1d - x);
 
         private static ddouble SterlingTerm(ddouble x) {
             ddouble v = Rcp(x), v2 = v * v, v4 = v2 * v2, u = v;

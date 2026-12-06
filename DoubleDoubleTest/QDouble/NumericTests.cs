@@ -180,7 +180,21 @@ namespace DoubleDoubleTest.QDouble {
             Assert.AreEqual((qdouble)(-expected), negative);
             Assert.IsTrue(qdouble.IsPositive(positive));
             Assert.IsTrue(qdouble.IsNegative(negative));
-            //TODO CHECK ScaleB(1 + 2^-54 + 2^-110, -1075) returns zero. The exact result rounds to double.Epsilon.
+        }
+
+        [TestMethod]
+        [DataRow(-54)]
+        [DataRow(-110)]
+        [DataRow(-165)]
+        public void ScaleBSubnormalMidpointWithLowComponentTest(int exponent) {
+            qdouble delta = double.ScaleB(1d, exponent);
+            qdouble below = 1d - delta, above = 1d + delta;
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.ScaleB(below, -1075)));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.ScaleB(-below, -1075)));
+            Assert.AreEqual((qdouble)double.Epsilon, qdouble.ScaleB(above, -1075));
+            Assert.AreEqual((qdouble)(-double.Epsilon), qdouble.ScaleB(-above, -1075));
+            Assert.AreEqual((qdouble)(2d * double.Epsilon), qdouble.ScaleB(3d + delta, -1075));
+            Assert.AreEqual((qdouble)double.Epsilon, qdouble.ScaleB(3d - delta, -1075));
         }
 
         [TestMethod]

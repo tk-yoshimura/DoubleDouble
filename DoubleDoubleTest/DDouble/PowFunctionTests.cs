@@ -333,7 +333,16 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(long.MinValue)]
         public void PowNWithNaNBaseTest(long exponent) {
             PrecisionAssert.IsNaN(ddouble.Pow(ddouble.NaN, exponent));
-            //TODO CHECK Pow(NaN, 0L) returns NaN. Math.Pow(NaN, 0) returns 1.
+        }
+
+        [TestMethod]
+        [DataRow(double.NaN)]
+        [DataRow(double.NegativeInfinity)]
+        [DataRow(double.PositiveInfinity)]
+        [DataRow(-0d)]
+        [DataRow(0d)]
+        public void PowNAtZeroExponentTest(double value) {
+            Assert.AreEqual(ddouble.One, ddouble.Pow(value, 0L));
         }
 
         [TestMethod]
@@ -345,11 +354,21 @@ namespace DoubleDoubleTest.DDouble {
         [TestMethod]
         public void Pow2AtSubnormalMidpointTest() {
             const double midpoint = -1075d;
+            ddouble offset = double.ScaleB(1d, -60);
 
             PrecisionAssert.IsPlusZero(ddouble.Pow2(double.BitDecrement(midpoint)));
+            PrecisionAssert.IsPlusZero(ddouble.Pow2(midpoint - offset));
             PrecisionAssert.IsPlusZero(ddouble.Pow2(midpoint));
+            Assert.AreEqual((ddouble)double.Epsilon, ddouble.Pow2(midpoint + offset));
             Assert.AreEqual((ddouble)double.Epsilon, ddouble.Pow2(double.BitIncrement(midpoint)));
-            //TODO CHECK Pow2(-1075 + 2^-60) returns zero. The exponent is above the midpoint and should round to double.Epsilon.
+
+            ddouble second_midpoint = ddouble.Log2(3d) + midpoint;
+            Assert.AreEqual((ddouble)double.Epsilon, ddouble.Pow2(second_midpoint - offset));
+            Assert.AreEqual((ddouble)(2d * double.Epsilon), ddouble.Pow2(second_midpoint + offset));
+
+            Assert.AreEqual((ddouble)double.ScaleB(1d, -1023), ddouble.Pow2(-1023d));
+            Assert.AreEqual((ddouble)double.ScaleB(1d, -1022), ddouble.Pow2(-1022d - offset));
+            Assert.AreEqual((ddouble)double.ScaleB(1d, -1022), ddouble.Pow2(-1022d));
         }
 
         [TestMethod]
@@ -395,7 +414,7 @@ namespace DoubleDoubleTest.DDouble {
                 (+1.0, +0.0),
                 (+1.0, +1.0),
                 (+1.0, double.PositiveInfinity),
-                //TODO CHECK Pow(1, NaN) returns NaN. Math.Pow(1, NaN) returns 1.
+                (+1.0, double.NaN),
                 (double.NaN, 1.0),
                 (double.NaN, double.NaN),
             };
@@ -417,7 +436,27 @@ namespace DoubleDoubleTest.DDouble {
                 Assert.AreEqual(double.IsFinite(expected), ddouble.IsFinite(actual));
             }
 
-            //TODO CHECK Pow(-2, 2^63 + 1) returns +Infinity. The exact exponent is odd, so the overflow is negative.
+        }
+
+        [TestMethod]
+        public void PowPreservesParityBeyondLongRangeTest() {
+            ddouble even = double.ScaleB(1d, 63), odd = even + 1d;
+            PrecisionAssert.IsPositiveInfinity(ddouble.Pow(-2d, even));
+            PrecisionAssert.IsNegativeInfinity(ddouble.Pow(-2d, odd));
+            PrecisionAssert.IsPlusZero(ddouble.Pow(-2d, -even));
+            PrecisionAssert.IsMinusZero(ddouble.Pow(-2d, -odd));
+            Assert.AreEqual(ddouble.One, ddouble.Pow(-1d, even));
+            Assert.AreEqual(-ddouble.One, ddouble.Pow(-1d, odd));
+            Assert.AreEqual(-ddouble.One, ddouble.Pow(-1d, -odd));
+            PrecisionAssert.IsNaN(ddouble.Pow(-2d, even + 0.5d));
+        }
+
+        [TestMethod]
+        public void PowAtAndAroundOneWithNaNExponentTest() {
+            Assert.AreEqual(ddouble.One, ddouble.Pow(ddouble.One, ddouble.NaN));
+            PrecisionAssert.IsNaN(ddouble.Pow(ddouble.BitDecrement(ddouble.One), ddouble.NaN));
+            PrecisionAssert.IsNaN(ddouble.Pow(ddouble.BitIncrement(ddouble.One), ddouble.NaN));
+            PrecisionAssert.IsNaN(ddouble.Pow(-ddouble.One, ddouble.NaN));
         }
 
         [TestMethod]
