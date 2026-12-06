@@ -18,7 +18,7 @@ namespace DoubleDouble {
         }
 
         public static ddouble CosPi(ddouble x) {
-            return SinPiHalf(Ldexp(Abs(x), 1) + 1d);
+            return CosPiHalf(Ldexp(x, 1));
         }
 
         public static ddouble Cos(ddouble x) {
@@ -90,7 +90,7 @@ namespace DoubleDouble {
 
             Debug.Assert((x >= 0d && x <= 1d), nameof(x));
 
-            int index = (((int)double.Truncate(Ldexp(x, SinPiHalfLevel + 1).hi)) + 1) >> 1;
+            int index = ((int)Ldexp(x, SinPiHalfLevel + 1).hi + 1) >> 1;
             ddouble v = x - Ldexp(index, -SinPiHalfLevel);
             ddouble sna = SinPiHalfTable[index];
             ddouble cna = SinPiHalfTable[SinPiHalfTableN - index];
@@ -99,15 +99,63 @@ namespace DoubleDouble {
 
             ddouble ssc = 166320d + u2 * (-22260d + u2 * 551d);
             ddouble ssd = 166320d + u2 * (5460d + u2 * 75d);
-
             ddouble scc = 15120d + u2 * (-6900d + u2 * 313d);
             ddouble scd = 15120d + u2 * (660d + u2 * 13d);
 
             ddouble snb = u * ssc / ssd, cnb = scc / scd;
-
             ddouble y = sna * cnb + cna * snb;
 
             return sign > 0 ? y : -y;
+        }
+
+        internal static ddouble CosPiHalf(ddouble x) {
+            if (!IsFinite(x)) {
+                return NaN;
+            }
+
+            x = Abs(x);
+            if (x >= 4d) {
+                x -= Ldexp(Floor(Ldexp(x, -2)), 2);
+                if (IsNegative(x)) {
+                    x = Abs(x);
+                }
+            }
+
+            bool negative = false;
+            if (x > 1d) {
+                if (x > 3d) {
+                    x = 4d - x;
+                }
+                else {
+                    x = Abs(2d - x);
+                    negative = true;
+                }
+            }
+            if (IsZero(x)) {
+                return negative ? MinusOne : One;
+            }
+            if (x == 1d) {
+                return PlusZero;
+            }
+
+            Debug.Assert((x >= 0d && x <= 1d), nameof(x));
+
+            int index = ((int)Ldexp(x, SinPiHalfLevel + 1).hi + 1) >> 1;
+            ddouble v = x - Ldexp(index, -SinPiHalfLevel);
+            ddouble sna = SinPiHalfTable[index];
+            ddouble cna = SinPiHalfTable[SinPiHalfTableN - index];
+
+            ddouble u = v * PiHalf, u2 = u * u;
+
+            ddouble ssc = 166320d + u2 * (-22260d + u2 * 551d);
+            ddouble ssd = 166320d + u2 * (5460d + u2 * 75d);
+            ddouble scc = 15120d + u2 * (-6900d + u2 * 313d);
+            ddouble scd = 15120d + u2 * (660d + u2 * 13d);
+
+            ddouble snb = u * ssc / ssd, cnb = scc / scd;
+            ddouble y = cna * cnb - sna * snb;
+
+            return negative ? -y : y;
         }
 
         internal static partial class Consts {

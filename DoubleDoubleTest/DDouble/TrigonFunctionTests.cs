@@ -72,6 +72,46 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void CosPiHalfTest() {
+            for (decimal d = -10m; d <= 10m; d += 0.01m) {
+                ddouble actual = ddouble.CosPiHalf((ddouble)d);
+                PrecisionAssert.AreEqual(double.CosPi((double)d / 2d), (double)actual, 1e-14);
+                Assert.IsTrue(ddouble.IsRegulared(actual));
+            }
+
+            for (int period = -2; period <= 2; period++) {
+                int x = 4 * period;
+                Assert.AreEqual(ddouble.One, ddouble.CosPiHalf(x));
+                PrecisionAssert.IsPlusZero(ddouble.CosPiHalf(x + 1));
+                Assert.AreEqual(ddouble.MinusOne, ddouble.CosPiHalf(x + 2));
+                PrecisionAssert.IsPlusZero(ddouble.CosPiHalf(x + 3));
+            }
+
+            Assert.AreEqual(ddouble.Sqrt2 / 2d, ddouble.CosPiHalf(0.5d));
+            Assert.AreEqual(ddouble.One, ddouble.CosPiHalf(ddouble.MinusZero));
+            PrecisionAssert.IsNaN(ddouble.CosPiHalf(ddouble.PositiveInfinity));
+            PrecisionAssert.IsNaN(ddouble.CosPiHalf(ddouble.NegativeInfinity));
+            PrecisionAssert.IsNaN(ddouble.CosPiHalf(ddouble.NaN));
+        }
+
+        [TestMethod]
+        public void CosPiHalfAtTableMidpointsTest() {
+            const int intervals = ddouble.Consts.SinCos.SinPiHalfTableN;
+            double offset = double.ScaleB(1d, -80);
+
+            foreach (int index in new[] { 0, 1, intervals / 4 - 1, intervals / 2 - 1, intervals / 2, intervals - 2, intervals - 1 }) {
+                double midpoint = (index + 0.5d) / intervals;
+
+                // These phases are the farthest from their selected table entry.
+                foreach (double delta in new[] { -offset, 0d, offset }) {
+                    ddouble x = new ddouble(midpoint, delta);
+                    ddouble expected = (ddouble)qdouble.CosPi((qdouble)x * 0.5d);
+                    PrecisionAssert.AlmostEqual(expected, ddouble.CosPiHalf(x), 1e-31);
+                }
+            }
+        }
+
+        [TestMethod]
         public void SinPiTest() {
             for (decimal d = -10m; d <= +10m; d += 0.01m) {
                 ddouble v = (ddouble)d;
@@ -125,6 +165,37 @@ namespace DoubleDoubleTest.DDouble {
                 PrecisionAssert.IsPlusZero(ddouble.CosPi(n + 0.5), "cos intn");
                 PrecisionAssert.IsPlusZero(ddouble.CosPi(-n - 0.5), "cos intn");
             }
+        }
+
+        [TestMethod]
+        public void CosPiPreservesTheQuarterTurnForLargeDyadicInputsTest() {
+            double head = double.ScaleB(1d, 105), even = double.ScaleB(1d, 52), half = even / 2d + 0.5d;
+
+            foreach ((double offset, double expected) in new[] {
+                (even - 1d, -1d), (even, 1d), (even + 1d, -1d), (half, 0d), (half + 1d, 0d),
+            }) {
+                ddouble x = new ddouble(head, offset);
+                foreach (ddouble value in new[] { x, -x }) {
+                    ddouble actual = ddouble.CosPi(value);
+                    if (expected == 0d) {
+                        PrecisionAssert.IsPlusZero(actual);
+                    }
+                    else {
+                        Assert.AreEqual((ddouble)expected, actual);
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CosPiPreservesSmallOffsetsFromHalfIntegersTest() {
+            double offset = double.ScaleB(1d, -120);
+            ddouble expected = ddouble.Pi * offset;
+
+            PrecisionAssert.AlmostEqual(expected, ddouble.CosPi(new ddouble(0.5d, -offset)), 1e-30);
+            PrecisionAssert.AlmostEqual(-expected, ddouble.CosPi(new ddouble(0.5d, offset)), 1e-30);
+            PrecisionAssert.AlmostEqual(-expected, ddouble.CosPi(new ddouble(1.5d, -offset)), 1e-30);
+            PrecisionAssert.AlmostEqual(expected, ddouble.CosPi(new ddouble(1.5d, offset)), 1e-30);
         }
 
         [TestMethod]

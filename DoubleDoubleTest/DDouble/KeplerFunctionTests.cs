@@ -80,6 +80,30 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.AlmostEqual(root, ddouble.KeplerE(mean, eccentricity), 1e-28);
             PrecisionAssert.AlmostEqual(root - mean, ddouble.KeplerE(mean, eccentricity, centered: true), 1e-28);
+            if (eccentricitySide > 0) {
+                // The public entry point can select the series before reaching this solver.
+                PrecisionAssert.AlmostEqual(root, ddouble.KeplerEUtil.Hyperbolic.Value(mean, eccentricity), 1e-28);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(-10)]
+        [DataRow(-8)]
+        public void KeplerEAtParabolicAnomalyAcrossPeriodsTest(int exponent) {
+            ddouble root = double.ScaleB(1d, exponent), square = root * root;
+            ddouble mean = root * square * (
+                1d / (ddouble)6d - square * (1d / (ddouble)120d - square * (1d / (ddouble)5040d
+                - square * (1d / (ddouble)362880d - square / 39916800d))));
+            ddouble period = 2d * ddouble.Pi;
+
+            // At e = 1, the principal mean anomaly is E - sin(E). Check both sides of a full turn.
+            foreach (int sign in new[] { -1, 1 }) {
+                ddouble input = period + sign * mean;
+                ddouble expected = period + sign * root;
+                ddouble centered = sign * (root - mean);
+                PrecisionAssert.AlmostEqual(expected, ddouble.KeplerE(input, 1d), 2e-20);
+                PrecisionAssert.AlmostEqual(centered, ddouble.KeplerE(input, 1d, centered: true), 2e-20);
+            }
         }
 
         [TestMethod]
@@ -146,6 +170,15 @@ namespace DoubleDoubleTest.DDouble {
 
             Assert.AreEqual(start, ddouble.KeplerEUtil.Hyperbolic.HyperbolicIter(start, mean, eccentricity).x);
             Assert.AreEqual((ddouble)start, ddouble.KeplerEUtil.Hyperbolic.HyperbolicIter((ddouble)start, mean, eccentricity).x);
+        }
+
+        [TestMethod]
+        public void KeplerEllipticInitializerKeepsFiniteSeedWhenCorrectionUnderflowsTest() {
+            double mean = double.ScaleB(1d, -800);
+            double expected = double.ScaleB(1d, -400);
+
+            // At e = 1 the seed is sqrt(mean). Both parts of the correction quotient underflow.
+            Assert.AreEqual(expected, ddouble.KeplerEUtil.Elliptic.InitValue(mean, 1d));
         }
 
         [TestMethod]

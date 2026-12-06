@@ -89,14 +89,18 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
-        public void CompensatedAggregatesRetainLowComponentAfterCancellationTest() {
-            double correction = double.ScaleB(1d, -54), residual = double.ScaleB(1d, -110);
-            ddouble[] values = [1d + (ddouble)correction, 1d + (ddouble)residual, -2d, -correction];
+        [DataRow(1d)]
+        [DataRow(-1d)]
+        public void CompensatedAggregatesRetainLowComponentAfterCancellationTest(double sign) {
+            double correction = sign * double.ScaleB(1d, -54), residual = sign * double.ScaleB(1d, -110);
+            ddouble[] split = [new ddouble(sign, correction), new ddouble(sign, residual), -2d * sign, -correction];
 
-            //TODO CHECK [0051] Combining the last two terms into -2 - 2^-54 makes Sum and Average return zero.
-            // The exact sum remains 2^-110 and the mean becomes 2^-110 / 3.
-            Assert.AreEqual((ddouble)residual, values.Sum());
-            Assert.AreEqual((ddouble)(residual / 4d), values.Average());
+            Assert.AreEqual((ddouble)residual, split.Sum());
+            Assert.AreEqual((ddouble)(residual / 4d), split.Average());
+
+            ddouble[] combined = [split[0], split[1], new ddouble(-2d * sign, -correction)];
+            Assert.AreEqual((ddouble)residual, combined.Sum());
+            Assert.AreEqual((ddouble)residual / 3d, combined.Average());
         }
 
         [TestMethod]
@@ -135,6 +139,25 @@ namespace DoubleDoubleTest.DDouble {
         [TestMethod]
         [DataRow(1d)]
         [DataRow(-1d)]
+        public void SumAtLowComponentOverflowBoundaryTest(double sign) {
+            double head = sign * double.MaxValue;
+            double midpoint = double.ScaleB(1d, 970), half = midpoint / 2d;
+            double below = double.BitDecrement(midpoint), step = midpoint - below;
+            ddouble high = new ddouble(head, sign * half);
+
+            // Adding the high components stays finite. The low component decides the result.
+            ddouble[] finite = [high, sign * (half - step)];
+            Assert.AreEqual(new ddouble(head, sign * below), finite.Sum());
+
+            foreach (double tail in new[] { half, half + step }) {
+                ddouble[] overflow = [high, sign * tail];
+                Assert.AreEqual((ddouble)(sign * double.PositiveInfinity), overflow.Sum());
+            }
+        }
+
+        [TestMethod]
+        [DataRow(1d)]
+        [DataRow(-1d)]
         public void CompensatedAggregatesAtDifferenceOverflowBoundaryTest(double sign) {
             double pivot = double.ScaleB(1d, 1023), offset = double.ScaleB(1d, 969);
             double head = double.MaxValue - pivot;
@@ -152,10 +175,30 @@ namespace DoubleDoubleTest.DDouble {
             ddouble[] above = [first, new ddouble(sign * double.MaxValue, sign * offset)];
             double expected_sum = sign * double.BitDecrement(pivot);
 
-            //TODO CHECK [0052] Appending zero to above makes Sum and Average return infinity with sign -sign.
-            // The exact sum remains expected_sum and the exact mean becomes expected_sum / 3.
             Assert.AreEqual((ddouble)expected_sum, above.Sum());
             Assert.AreEqual((ddouble)(expected_sum / 2d), above.Average());
+
+            ddouble[] with_zero = [.. above, 0d];
+            Assert.AreEqual((ddouble)expected_sum, with_zero.Sum());
+            Assert.AreEqual((ddouble)expected_sum / 3d, with_zero.Average());
+        }
+
+        [TestMethod]
+        [DataRow(1d)]
+        [DataRow(-1d)]
+        public void CompensatedAggregatesWhenApplyingCarryWouldOverflowTest(double sign) {
+            double pivot = double.ScaleB(1d, 1023), midpoint = double.ScaleB(1d, 970);
+            double below = double.BitDecrement(midpoint), residual = midpoint - below;
+            ddouble[] values = [
+                new ddouble(-sign * (1.5d * pivot), sign * midpoint),
+                sign * residual,
+                new ddouble(sign * double.MaxValue, sign * below),
+            ];
+
+            // The second term rounds out of the first term's low component and becomes the carry.
+            // Adding it to the last term reaches the overflow midpoint. All three sum to sign * pivot / 2.
+            Assert.AreEqual((ddouble)(sign * (pivot / 2d)), values.Sum());
+            Assert.AreEqual((ddouble)(sign * (pivot / 2d)) / 3d, values.Average());
         }
 
         [TestMethod]

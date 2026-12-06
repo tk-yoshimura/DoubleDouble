@@ -47,6 +47,63 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(0.5d, 0d)]
+        [DataRow(0.875d, 1d)]
+        [DataRow(1d, 1d)]
+        public void InverseIncompleteGammaShapeHalfSubnormalRoundingTest(double scaled_probability, double units) {
+            ddouble p = double.ScaleB(scaled_probability, -537);
+            ddouble expected = units * double.Epsilon;
+
+            // P(1/2, x) = erf(sqrt(x)); its inverse starts with pi * p^2 / 4.
+            //TODO CHECK [0053] At p = 0.75 * 2^-537, the lower inverse at p and upper inverse at 1-p
+            // both return double.Epsilon. The leading inverse term is (9*pi/64) * double.Epsilon and rounds to +0.
+            ddouble lower = ddouble.InverseLowerIncompleteGamma(0.5d, p);
+            ddouble upper = ddouble.InverseUpperIncompleteGamma(0.5d, 1d - p);
+            Assert.AreEqual(expected, lower);
+            Assert.AreEqual(expected, upper);
+            if (units == 0d) {
+                PrecisionAssert.IsPlusZero(lower);
+                PrecisionAssert.IsPlusZero(upper);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(0.5d, "0.5597735947761608117467959393150852352268469")]
+        [DataRow(1d, "0.2193839343955202736771637754601216490310473")]
+        [DataRow(2d, "0.0489005107080611195672398352280495223144922")]
+        public void InverseIncompleteGammaShapeTinyAroundUnitQuantileTest(double argument, string expint) {
+            ddouble shape = double.ScaleB(1d, -500);
+
+            // Q(a, x) / a approaches E1(x), with an O(a) error here. The reference values use DLMF 6.6.2.
+            ddouble upper = shape * ddouble.Parse(expint), lower = 1d - upper;
+            PrecisionAssert.AlmostEqual(argument, ddouble.InverseUpperIncompleteGamma(shape, upper), 3e-28);
+
+            // The lower probability stores the upper tail in one binary64 component.
+            PrecisionAssert.AlmostEqual(argument, ddouble.InverseLowerIncompleteGamma(shape, lower), 4e-16);
+        }
+
+        [TestMethod]
+        [DataRow(1076, 0d)]
+        [DataRow(1074, 1d)]
+        [DataRow(1073, 2d)]
+        public void InverseIncompleteGammaShapeTinySubnormalRoundingTest(int exponent, double units) {
+            ddouble shape = double.ScaleB(1d, -500);
+
+            // At x = 2^-exponent, E1(x) differs from exponent * ln(2) - EulerGamma by O(x).
+            ddouble upper = shape * (exponent * ddouble.Ln2 - ddouble.EulerGamma);
+            ddouble lower_quantile = ddouble.InverseLowerIncompleteGamma(shape, 1d - upper);
+            ddouble upper_quantile = ddouble.InverseUpperIncompleteGamma(shape, upper);
+            ddouble expected = units * double.Epsilon;
+
+            Assert.AreEqual(expected, lower_quantile);
+            Assert.AreEqual(expected, upper_quantile);
+            if (units == 0d) {
+                PrecisionAssert.IsPlusZero(lower_quantile);
+                PrecisionAssert.IsPlusZero(upper_quantile);
+            }
+        }
+
+        [TestMethod]
         public void LowerIncompleteGammaTest() {
             ddouble[] xp0625_expecteds = {
                 ddouble.PositiveInfinity,

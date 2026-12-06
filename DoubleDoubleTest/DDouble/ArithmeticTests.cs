@@ -495,6 +495,32 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void MultiplyWithScalarCompensationTest() {
+            MethodInfo method = typeof(ddouble).GetMethod(
+                "Multiply", BindingFlags.NonPublic | BindingFlags.Static, null, [typeof(ddouble), typeof(double)], null);
+            Assert.IsNotNull(method);
+
+            double x = double.BitIncrement(1d), tail = double.ScaleB(1d, -108);
+            (ddouble hi, ddouble lo) = Multiply(new ddouble(x, tail), x);
+
+            // Expanding (1 + 2^-52 + 2^-108) * (1 + 2^-52) leaves a 2^-160 cross term.
+            Assert.AreEqual(new ddouble(1d + double.ScaleB(1d, -51), double.ScaleB(1d, -104) + tail), hi);
+            Assert.AreEqual((ddouble)double.ScaleB(1d, -160), lo);
+
+            (hi, lo) = Multiply(ddouble.MaxValue, 2d);
+            PrecisionAssert.IsPositiveInfinity(hi);
+            Assert.AreEqual(ddouble.Zero, lo);
+
+            (hi, lo) = Multiply(-double.Epsilon, 0.5d);
+            PrecisionAssert.IsMinusZero(hi);
+            Assert.AreEqual(ddouble.Zero, lo);
+
+            (ddouble hi, ddouble lo) Multiply(ddouble a, double b) {
+                return ((ddouble hi, ddouble lo))method.Invoke(null, [a, b]);
+            }
+        }
+
+        [TestMethod]
         public void MultiplyWithCompensationSpecialValuesTest() {
             (ddouble hi, ddouble lo) = MultiplyWithCompensation(ddouble.MinusZero, 2d);
             Assert.IsTrue(ddouble.IsMinusZero(hi));
@@ -781,6 +807,19 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.IsPositiveInfinity(ddouble.MaxValue / double.Epsilon);
             PrecisionAssert.IsPositiveInfinity(ddouble.MaxValue / ddouble.Epsilon);
+        }
+
+        [TestMethod]
+        [DataRow(1d)]
+        [DataRow(-1d)]
+        public void DivideDoubleByDDoubleAtOverflowBoundaryTest(double sign) {
+            double half_max = double.ScaleB(double.MaxValue, -1);
+            ddouble divisor = 0.5d;
+
+            double below = double.BitDecrement(half_max);
+            Assert.AreEqual((ddouble)(sign * double.ScaleB(below, 1)), (sign * below) / divisor);
+            Assert.AreEqual((ddouble)(sign * double.MaxValue), (sign * half_max) / divisor);
+            Assert.AreEqual((ddouble)(sign * double.PositiveInfinity), (sign * double.BitIncrement(half_max)) / divisor);
         }
 
         [TestMethod]

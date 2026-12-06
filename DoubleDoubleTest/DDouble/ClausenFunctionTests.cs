@@ -1132,6 +1132,23 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void ClausenPhaseReductionWithSubnormalOffsetsTest() {
+            ddouble epsilon = double.Epsilon;
+
+            // Cl2(theta) = theta * (1 - log(theta)) + O(theta^3) for positive theta near zero.
+            ddouble expected = ddouble.Ldexp(ddouble.Pi * (1d + 1074d * ddouble.Ln2 - ddouble.Log(ddouble.Pi)), -1074);
+            ddouble actual = ddouble.Clausen(epsilon, normalized: true);
+            Assert.IsTrue(ddouble.Abs(actual - expected) <= epsilon);
+            PrecisionAssert.IsPlusZero(ddouble.ClausenUtil.Kernel(ddouble.Zero));
+
+            foreach (double period in new[] { 4d, 1024d }) {
+                PrecisionAssert.AreEqual(-actual, ddouble.Clausen(new ddouble(period, -double.Epsilon), normalized: true));
+                PrecisionAssert.IsPlusZero(ddouble.Clausen(period, normalized: true));
+                PrecisionAssert.AreEqual(actual, ddouble.Clausen(new ddouble(period, double.Epsilon), normalized: true));
+            }
+        }
+
+        [TestMethod]
         public void ClausenLimitTest() {
             for (ddouble x = 0.125d; x > 0; x /= 2) {
                 ddouble y = ddouble.Clausen(x, normalized: true);

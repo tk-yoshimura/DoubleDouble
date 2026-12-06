@@ -108,6 +108,21 @@ namespace DoubleDoubleTest.QDouble {
             Assert.IsTrue(qdouble.IsNaN(qdouble.Hypot(qdouble.NaN, 3d)));
             Assert.IsTrue(qdouble.IsNaN(qdouble.Hypot(3d, qdouble.NaN)));
             Assert.IsTrue(qdouble.IsPositiveInfinity(qdouble.Hypot(qdouble.NaN, qdouble.NegativeInfinity)));
+            Assert.IsTrue(qdouble.IsPositiveInfinity(qdouble.Hypot(qdouble.NegativeInfinity, qdouble.NaN)));
+        }
+
+        [TestMethod]
+        [DataRow(-1074)]
+        [DataRow(-1022)]
+        [DataRow(0)]
+        [DataRow(1021)]
+        public void HypotScalesFiniteNonzeroInputsTest(int exponent) {
+            qdouble x = double.ScaleB(-3d, exponent), y = double.ScaleB(4d, exponent);
+
+            // The 3-4-5 identity holds even when directly squaring the inputs would underflow or overflow.
+            // Scale back before comparing so the relative tolerance stays representable.
+            AssertRelative(qdouble.ScaleB(qdouble.Hypot(x, y), -exponent), 5d);
+            AssertRelative(qdouble.ScaleB(qdouble.Hypot(y, x), -exponent), 5d);
         }
 
         // Reference values were rounded independently from integer roots of scaled rationals.

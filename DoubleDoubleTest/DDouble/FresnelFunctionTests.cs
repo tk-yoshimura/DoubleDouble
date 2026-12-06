@@ -23,11 +23,11 @@ namespace DoubleDoubleTest.DDouble {
         public void FresnelIntegralsAcrossLeadingTermCutoffTest() {
             double cutoff = double.ScaleB(1d, 128);
 
-            //TODO CHECK [0050] At double.BitDecrement(cutoff) and double.BitIncrement(cutoff),
-            // CosPi(x^2/2) returns 0 instead of 1. Both integrals return 1/2 and lose the tails below.
-            foreach (double offset in new[] { -double.Epsilon, 0d, double.Epsilon }) {
-                ddouble x = new ddouble(cutoff, offset);
-                // The phase in units of pi differs from an even integer by about 2^-946 at most.
+            foreach (ddouble x in new ddouble[] {
+                double.BitDecrement(cutoff), new ddouble(cutoff, -double.Epsilon), cutoff,
+                new ddouble(cutoff, double.Epsilon), double.BitIncrement(cutoff),
+            }) {
+                // The phase in units of pi is an even integer or differs from it by about 2^-946 at most.
                 // Integration by parts gives the leading tails 1/(pi*x) for S and 1/(pi^2*x^3) for C.
                 ddouble expected_s_tail = 1d / (ddouble.Pi * x);
                 ddouble expected_c_tail = ddouble.Square(expected_s_tail) / x;

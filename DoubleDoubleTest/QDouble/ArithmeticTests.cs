@@ -88,6 +88,33 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void RemainderPreservesLowComponentAndDividendSignTest() {
+            double offset = double.ScaleB(1d, -150);
+            qdouble dividend = new qdouble(7.25d, offset), divisor = 3d;
+            qdouble expected = new qdouble(1.25d, offset);
+
+            Assert.AreEqual(expected, dividend % divisor);
+            Assert.AreEqual(expected, dividend % -divisor);
+            Assert.AreEqual(-expected, -dividend % divisor);
+            Assert.AreEqual(-expected, -dividend % -divisor);
+            Assert.IsTrue(qdouble.IsPlusZero((qdouble)6d % divisor));
+            Assert.IsTrue(qdouble.IsMinusZero((qdouble)(-6d) % divisor));
+        }
+
+        [TestMethod]
+        public void RemainderWithZeroAndNonFiniteOperandsTest() {
+            qdouble finite = new qdouble(-7.25d, double.ScaleB(1d, -150));
+
+            Assert.AreEqual(finite, finite % qdouble.PositiveInfinity);
+            Assert.AreEqual(finite, finite % qdouble.NegativeInfinity);
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.Zero % finite));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.MinusZero % finite));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.MinusZero % qdouble.Zero));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.PositiveInfinity % qdouble.PositiveInfinity));
+            Assert.IsTrue(qdouble.IsNaN(finite % qdouble.NaN));
+        }
+
+        [TestMethod]
         public void SpecialValuesTest() {
             qdouble zero = ddouble.Zero, minus_zero = ddouble.MinusZero;
             qdouble one = ddouble.One, infinity = ddouble.PositiveInfinity;

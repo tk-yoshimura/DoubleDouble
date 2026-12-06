@@ -1275,9 +1275,7 @@ namespace DoubleDouble {
 
                         (ddouble c_even, ddouble c_odd) = hankel.BesselJYCoef(x);
 
-                        ddouble omega = hankel.OmegaPi(x);
-
-                        ddouble cos = CosPi(omega), sin = SinPi(omega);
+                        (ddouble sin, ddouble cos) = hankel.SinCosOmegaPi(x);
 
                         ddouble y = Sqrt(2d / (Pi * x)) * (cos * c_even - sin * c_odd);
 
@@ -1298,9 +1296,7 @@ namespace DoubleDouble {
 
                         (ddouble c_even, ddouble c_odd) = hankel.BesselJYCoef(x);
 
-                        ddouble omega = hankel.OmegaPi(x);
-
-                        ddouble cos = CosPi(omega), sin = SinPi(omega);
+                        (ddouble sin, ddouble cos) = hankel.SinCosOmegaPi(x);
 
                         ddouble y = Sqrt(2d / (Pi * x)) * (sin * c_even + cos * c_odd);
 
@@ -1387,10 +1383,15 @@ namespace DoubleDouble {
                             }
                         }
 
-                        public ddouble OmegaPi(ddouble x) {
+                        public (ddouble sin, ddouble cos) SinCosOmegaPi(ddouble x) {
                             ddouble omega = x * RcpPi - omega_bias;
 
-                            return omega;
+                            if (double.ILogB(omega.lo) >= 52) {
+                                // The low component has no fractional bits left for the computed phase.
+                                return (Zero, Zero);
+                            }
+
+                            return SinCosPi(omega);
                         }
 
                         public (ddouble c_even, ddouble c_odd) BesselJYCoef(ddouble x, int terms = 35) {

@@ -2,19 +2,17 @@
 
     public static class DoubleDoubleEnumerableExpand {
         public static ddouble Sum(this IEnumerable<ddouble> source) {
-            ddouble acc = 0d;
-            double carry = 0d;
+            ddouble acc = 0d, carry = 0d;
 
             foreach (ddouble v in source) {
                 Accumulate(ref acc, ref carry, v);
             }
 
-            return acc;
+            return acc + carry;
         }
 
         public static ddouble Average(this IEnumerable<ddouble> source) {
-            ddouble acc = 0d;
-            double carry = 0d;
+            ddouble acc = 0d, carry = 0d;
             int count = 0;
 
             foreach (ddouble v in source) {
@@ -22,43 +20,29 @@
                 count = checked(count + 1);
             }
 
-            return acc / count;
+            return (acc + carry) / count;
         }
 
-        private static void Accumulate(ref ddouble acc, ref double carry, ddouble value) {
+        private static void Accumulate(ref ddouble acc, ref ddouble carry, ddouble value) {
             if (!ddouble.IsFinite(acc) || !ddouble.IsFinite(value)) {
                 acc += value;
                 carry = 0d;
                 return;
             }
 
-            ddouble d = value - carry;
-            ddouble acc_next = acc + d;
-            if (!ddouble.IsFinite(acc_next)) {
-                acc = acc_next;
-                carry = 0d;
-                return;
-            }
-
-            ddouble delta = acc_next - acc;
-            double delta_hi = delta.Hi, neg_d_hi = -d.Hi;
-            double hi = delta_hi + neg_d_hi;
-
-            if (hi == 0d) {
-                double lo = delta.Lo - d.Lo;
-                carry = lo != 0d ? lo : hi;
-            }
-            else if (double.IsFinite(hi)) {
-                // TwoSum supplies the error needed to round the high component.
-                double t = hi - delta_hi;
-                double error = (delta_hi - (hi - t)) + (neg_d_hi - t);
-                carry = hi + (error + (delta.Lo - d.Lo));
+            // Keep the residual from applying the carry as well as the residual from accumulation.
+            (ddouble corrected, ddouble correction_error) = ddouble.TwoSum(value, carry);
+            if (ddouble.IsFinite(corrected)) {
+                (acc, carry) = ddouble.TwoSum(acc, corrected);
             }
             else {
-                carry = ddouble.IsInfinity(delta) || ddouble.IsInfinity(d) ? delta_hi - d.Hi : hi;
+                // An opposing accumulator can keep the total finite when the corrected term overflows.
+                (ddouble sum, ddouble sum_error) = ddouble.TwoSum(acc, value);
+                (acc, carry) = ddouble.TwoSum(sum, carry);
+                correction_error = sum_error;
             }
 
-            acc = acc_next;
+            carry = ddouble.IsFinite(acc) ? carry + correction_error : 0d;
         }
 
         public static ddouble Min(this IEnumerable<ddouble> source) {
