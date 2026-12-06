@@ -108,7 +108,7 @@ namespace DoubleDoubleTest.Utils {
         }
 
         [TestMethod]
-        public void BigIntegarTest() {
+        public void BigIntegerTest() {
             BigInteger v = (((BigInteger)UInt64.MaxValue) << 64) + UInt64.MaxValue;
             BigInteger mask = UInt64.MaxValue;
 
