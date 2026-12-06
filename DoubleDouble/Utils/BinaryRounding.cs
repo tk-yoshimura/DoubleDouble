@@ -30,7 +30,9 @@ namespace DoubleDouble {
 
         internal static (int exponent, BigInteger significand) RoundDecimal(BigInteger magnitude, int digits) {
             int bin_exponent = (int)magnitude.GetBitLength() - 1 - UnitExponent;
-            int exponent = (int)Math.Floor(bin_exponent * Math.Log10(2d));
+            int exponent = FloatSplitter.EstimateDecimalExponent(bin_exponent);
+
+            // The significand is below two, so only the next power of ten can be crossed.
             int next_exponent = exponent + 1;
             BigInteger power = BigInteger.Pow(10, int.Abs(next_exponent));
             if (next_exponent >= 0 ? magnitude >= Denominator * power : magnitude * power >= Denominator) {

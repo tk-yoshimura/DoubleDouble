@@ -184,8 +184,7 @@ namespace DoubleDouble {
             private static readonly (int exponent, UInt128 mantissa)[] scales = CreateScales();
 
             public static (int exponent, int shift, UInt128 mantissa) Get(int exponent) {
-                // round(log10(2) * 2^30) gives the same floor throughout the binary64 exponent range.
-                int exponent_dec = (int)((exponent * 323228497L) >> 30);
+                int exponent_dec = FloatSplitter.EstimateDecimalExponent(exponent);
                 (int scale_exponent, UInt128 mantissa) = scales[exponent_dec - MinDecimalExponent];
                 return (exponent_dec, -scale_exponent - exponent, mantissa);
             }

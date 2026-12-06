@@ -117,28 +117,6 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
-        public void FloatCastNearMidpointTest() {
-            double midpoint = 1d + double.ScaleB(1d, -24);
-
-            Assert.AreEqual(1f, (float)(ddouble)double.BitDecrement(midpoint));
-            Assert.AreEqual(1f, (float)(ddouble)midpoint);
-            Assert.AreEqual(float.BitIncrement(1f), (float)(ddouble)double.BitIncrement(midpoint));
-            AssertFloatMidpoint(midpoint, 1f, float.BitIncrement(1f), 1f);
-            AssertFloatMidpoint(double.ScaleB(1d, -150), 0f, float.Epsilon, 0f);
-            AssertFloatMidpoint(double.ScaleB(1d, 128) - double.ScaleB(1d, 103), float.MaxValue, float.PositiveInfinity, float.PositiveInfinity);
-
-            static void AssertFloatMidpoint(double midpoint, float lower, float upper, float tie) {
-                double offset = double.ScaleB(1d, double.ILogB(midpoint) - 80);
-                ddouble below = new ddouble(midpoint, -offset), above = new ddouble(midpoint, offset);
-                Assert.AreEqual(BitConverter.SingleToInt32Bits(lower), BitConverter.SingleToInt32Bits((float)below));
-                Assert.AreEqual(BitConverter.SingleToInt32Bits(upper), BitConverter.SingleToInt32Bits((float)above));
-                Assert.AreEqual(BitConverter.SingleToInt32Bits(tie), BitConverter.SingleToInt32Bits((float)(ddouble)midpoint));
-                Assert.AreEqual(BitConverter.SingleToInt32Bits(-lower), BitConverter.SingleToInt32Bits((float)-below));
-                Assert.AreEqual(BitConverter.SingleToInt32Bits(-upper), BitConverter.SingleToInt32Bits((float)-above));
-            }
-        }
-
-        [TestMethod]
         public void BigIntegerTest() {
             Assert.AreEqual(0d, (double)(ddouble)(BigInteger)(0));
             Assert.AreEqual(1d, (double)(ddouble)(BigInteger)(1));

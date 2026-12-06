@@ -11,6 +11,12 @@
         public const UInt64 MantissaTopBit = mantissa_topbit;
         public const int MantissaBits = exponent_shiftbits + 32;
 
+        internal static int EstimateDecimalExponent(int binary_exponent) {
+            // log10(2) rounded to 30 fractional bits. In the binary64 exponent range,
+            // the error is below 4e-7 and nonzero products are over 4e-4 from an integer.
+            return (int)((binary_exponent * 323228497L) >> 30);
+        }
+
         private static UInt64 ToUInt64(double v) {
             return unchecked((UInt64)BitConverter.DoubleToInt64Bits(v));
         }
