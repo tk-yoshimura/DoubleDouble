@@ -74,7 +74,5 @@ namespace DoubleDouble {
             return (exponent, significand.ToString(CultureInfo.InvariantCulture));
         }
 
-        private BigInteger BinaryUnits() => hi.BinaryUnits() + lo.BinaryUnits();
-
     }
 }

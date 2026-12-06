@@ -166,11 +166,45 @@ namespace DoubleDouble {
         }
 
         public static explicit operator decimal(ddouble v) {
-            if (!IsFinite(v)) {
+            const int digits = 28;
+            // decimal.MaxValue is 2^96 - 1.
+            ddouble limit = new((double.ScaleB(1d, 96), -1d));
+            if (!IsFinite(v) || Abs(v) > limit) {
                 throw new OverflowException();
             }
 
-            return BinaryRounding.ToDecimal(BigInteger.Abs(v.BinaryUnits()), IsNegative(v));
+            (int sign, int exponent, UInt128 num) = v.ToStringCore(digits);
+            int scale = digits - exponent;
+
+            int discarded = int.Max(scale - digits, num.E3 != 0u ? 1 : 0);
+            if (discarded > 0) {
+                scale -= discarded;
+                if (discarded > digits + 1) {
+                    num = UInt128.Zero;
+                }
+                else {
+                    UInt128 divisor = Consts.Dec.Decimals[discarded];
+                    (UInt128 truncated, UInt128 remainder) = UInt128.DivRem(num, divisor);
+                    UInt128 midpoint = divisor >> 1;
+                    num = truncated;
+
+                    // The significand has already been rounded once. Resolve ties using the original value.
+                    if (remainder > midpoint || (remainder == midpoint &&
+                        DecimalFormatScale.AtOrAboveMidpoint(v, sign, -scale, truncated * 2u + 1u))) {
+                        num += 1u;
+                    }
+                }
+            }
+
+            while (scale > 0 && num % 10u == 0u) {
+                scale--;
+                num /= 10u;
+            }
+
+            return new decimal(
+                unchecked((int)num.E0), unchecked((int)num.E1), unchecked((int)num.E2),
+                isNegative: sign < 0, scale: checked((byte)scale)
+            );
         }
 
         public static implicit operator ddouble((int sign, int exponent, UInt64 hi, UInt64 lo) bits) {

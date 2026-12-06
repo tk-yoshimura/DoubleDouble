@@ -9,7 +9,7 @@ namespace DoubleDouble {
         private const int trig_tiny_exponent = -2 * (FloatSplitter.MantissaBits + 1);
 
         public static qdouble SinPi(qdouble x) {
-            return SinPiHalf(Ldexp(ReducePeriod(x, 1, 2d), 1));
+            return SinPiHalf(Ldexp(FastModPower2(x, 1, 2d), 1));
         }
 
         public static qdouble Sin(qdouble x) {
@@ -27,7 +27,7 @@ namespace DoubleDouble {
         }
 
         public static qdouble CosPi(qdouble x) {
-            return SinPiHalf(Ldexp(ReducePeriod(Abs(x), 1, 2d), 1) + 1d);
+            return SinPiHalf(Ldexp(FastModPower2(Abs(x), 1, 2d), 1) + 1d);
         }
 
         public static qdouble Cos(qdouble x) {
@@ -52,7 +52,7 @@ namespace DoubleDouble {
                 return -TanPi(-x);
             }
 
-            qdouble s = ReducePeriod(x, 0, 1d);
+            qdouble s = FastModPower2(x, 0, 1d);
             if (s < 0.25d) {
                 qdouble sin = SinPi(s), cos = Sqrt(1d - sin * sin);
                 return sin / cos;
@@ -82,18 +82,6 @@ namespace DoubleDouble {
             return (quadrant & 1) == 0 ? tan : -1d / tan;
         }
 
-        private static qdouble ReducePeriod(qdouble x, int period_exp, double period) {
-            if (Abs(x) >= period) {
-                if (ddouble.IsFinite(x.hi) && ddouble.IsZero(x.lo)) {
-                    return ddouble.FastModPower2(x.hi, period_exp, period);
-                }
-
-                return x % period;
-            }
-
-            return x;
-        }
-
         internal static qdouble SinPiHalf(qdouble x) {
             if (!IsFinite(x)) {
                 return NaN;
@@ -102,7 +90,7 @@ namespace DoubleDouble {
                 return -SinPiHalf(-x);
             }
 
-            x = ReducePeriod(x, 2, 4d);
+            x = FastModPower2(x, 2, 4d);
             bool negative = x >= 2d;
             if (negative) {
                 x = 4d - x;
@@ -139,17 +127,7 @@ namespace DoubleDouble {
                 return (0, x * RcpPi);
             }
 
-            // Keep the quadrant separate when converting the remainder to units of pi.
-            BigInteger radians = x.BinaryUnits() << (RadianReduction.FractionBits - binary_unit_exponent);
-            BigInteger quarter = RadianReduction.HalfPi;
-            BigInteger quadrant = BigInteger.DivRem(radians, quarter, out BigInteger remainder);
-            if ((BigInteger.Abs(remainder) << 1) > quarter) {
-                quadrant += remainder.Sign;
-                remainder -= remainder.Sign * quarter;
-            }
-
-            qdouble phase = FromRational(BigInteger.Abs(remainder), quarter << 1, remainder.Sign < 0);
-            return ((int)(quadrant & 3), phase);
+            return RadianReduction.Reduce(x);
         }
 
         private static (qdouble sin, qdouble cos) SinCosCorrection(qdouble x) {
@@ -214,26 +192,111 @@ namespace DoubleDouble {
         }
 
         private static class RadianReduction {
-            public const int FractionBits = 2304;
-            public static readonly BigInteger HalfPi = GenerateHalfPi();
+            private const int WordBits = 64;
+            private const int FractionWords = 8, FractionBits = FractionWords * WordBits;
+            private const int ComponentBits = FloatSplitter.MantissaBits + 1;
 
-            private static BigInteger GenerateHalfPi() {
-                const int guard_bits = 32;
-                BigInteger scale = BigInteger.One << (FractionBits + guard_bits);
+            // floor((2/pi) * 2^1600), least significant word first.
+            private static ReadOnlySpan<ulong> TwoOverPi => [
+                0x60E27BC08C6B47C4uL, 0x06061556CA73A8C9uL, 0x8DFFD8804D732731uL,
+                0x6599855F14A06840uL, 0xA9E391615EE61B08uL, 0xF0CFBC209AF4361DuL,
+                0x56033046FC7B6BABuL, 0x6BFB5FB11F8D5D08uL, 0x3D0739F78A5292EAuL,
+                0x7527BAC7EBE5F17BuL, 0x4F463F669E5FEA2DuL, 0x6D367ECF27CB09B7uL,
+                0xEF2F118B5A0A6D1FuL, 0x1FF897FFDE05980FuL, 0x9C845F8BBDF9283BuL,
+                0x3991D639835339F4uL, 0xE99C7026B45F7E41uL, 0xE88235F52EBB4484uL,
+                0xFE1DEB1CB129A73EuL, 0x06492EEA09D1921CuL, 0xB7246E3A424DD2E0uL,
+                0xFE5163ABDEBBC561uL, 0xDB6295993C439041uL, 0xFC2757D1F534DDC0uL,
+                0xA2F9836E4E441529uL,
+            ];
 
-                // Machin's formula, with enough bits for reduction at the largest binary64 exponent.
-                return (8 * AtanInverse(5) - 2 * AtanInverse(239)) >> guard_bits;
+            public static (int quadrant, qdouble phase) Reduce(qdouble x) {
+                Span<ulong> units = stackalloc ulong[FractionWords + 1];
+                units.Clear();
+                AddProduct(units, x.hi.Hi);
+                AddProduct(units, x.hi.Lo);
+                AddProduct(units, x.lo.Hi);
+                AddProduct(units, x.lo.Lo);
 
-                BigInteger AtanInverse(int n) {
-                    BigInteger sum = BigInteger.Zero;
-                    int order = 1;
-                    for (BigInteger term = scale / n; !term.IsZero; term /= -(n * n)) {
-                        sum += term / order;
-                        order += 2;
+                int quadrant = (int)(units[FractionWords] & 3uL);
+                Span<ulong> fraction = units[..FractionWords];
+                bool negative = (fraction[^1] >> (WordBits - 1)) != 0;
+                if (negative) {
+                    quadrant = (quadrant + 1) & 3;
+                    ulong carry = 1;
+                    for (int i = 0; i < fraction.Length; i++) {
+                        ulong word = unchecked(~fraction[i] + carry);
+                        carry = word < carry ? 1uL : 0uL;
+                        fraction[i] = word;
                     }
-
-                    return sum;
                 }
+
+                int top = fraction.Length - 1;
+                while (top >= 0 && fraction[top] == 0) {
+                    top--;
+                }
+                if (top < 0) {
+                    return (quadrant, Zero);
+                }
+
+                int end = (top + 1) * WordBits - BitOperations.LeadingZeroCount(fraction[top]);
+                double sign = negative ? -1d : 1d;
+                ddouble upper = new(sign * ReadComponent(fraction, end), sign * ReadComponent(fraction, end - ComponentBits));
+                ddouble lower = new(sign * ReadComponent(fraction, end - 2 * ComponentBits), sign * ReadComponent(fraction, end - 3 * ComponentBits));
+                return (quadrant, new qdouble(upper, lower));
+            }
+
+            private static void AddProduct(Span<ulong> units, double component) {
+                if (component == 0d) {
+                    return;
+                }
+                (int sign, int exponent, ulong mantissa, _) = FloatSplitter.Split(component);
+                if (exponent < -FractionBits) {
+                    return;
+                }
+
+                ReadOnlySpan<ulong> reciprocal = TwoOverPi;
+                int shift = reciprocal.Length * WordBits + FloatSplitter.MantissaBits - exponent - FractionBits;
+                int index = shift / WordBits - 1, bits = shift % WordBits;
+
+                // A word below the retained product bounds the omitted carry to less than one unit.
+                ulong product_carry = 0;
+                MulWord(reciprocal, index++, mantissa, ref product_carry);
+                ulong low = MulWord(reciprocal, index++, mantissa, ref product_carry);
+                ulong sign_mask = sign < 0 ? ulong.MaxValue : 0uL, carry = sign_mask & 1uL;
+                for (int i = 0; i < units.Length; i++) {
+                    ulong high = MulWord(reciprocal, index++, mantissa, ref product_carry);
+                    ulong word = bits == 0 ? low : (low >> bits) | (high << (WordBits - bits));
+                    ulong addend = word ^ sign_mask;
+                    ulong sum = unchecked(units[i] + addend);
+                    ulong total = unchecked(sum + carry);
+                    carry = sum < addend || total < sum ? 1uL : 0uL;
+                    units[i] = total;
+                    low = high;
+                }
+            }
+
+            private static ulong MulWord(ReadOnlySpan<ulong> reciprocal, int index, ulong mantissa, ref ulong carry) {
+                ulong word = index < reciprocal.Length ? reciprocal[index] : 0;
+                ulong upper = Math.BigMul(word, mantissa, out ulong lower);
+                ulong product = unchecked(lower + carry);
+                carry = upper + (product < lower ? 1uL : 0uL);
+                return product;
+            }
+
+            private static double ReadComponent(ReadOnlySpan<ulong> fraction, int end) {
+                if (end <= 0) {
+                    return 0d;
+                }
+
+                int length = int.Min(end, ComponentBits);
+                int shift = end - length, index = shift / WordBits, bits = shift % WordBits;
+                ulong word = fraction[index] >> bits;
+                if (bits + length > WordBits) {
+                    word |= fraction[index + 1] << (WordBits - bits);
+                }
+
+                // The fixed-point remainder uses units of pi/2, so divide by two here.
+                return double.ScaleB(word & ((1uL << length) - 1uL), shift - FractionBits - 1);
             }
         }
     }

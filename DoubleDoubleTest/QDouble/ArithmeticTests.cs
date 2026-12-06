@@ -115,6 +115,30 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void FastModPower2RecombinesBothComponentsTest() {
+            double tail = double.ScaleB(1d, -160);
+            qdouble value = new(new ddouble(double.ScaleB(1d, 300), -0.125d), tail);
+            qdouble mod = 2d, expected = new(1.875d, tail);
+
+            Assert.AreEqual(expected, qdouble.FastModPower2(value, 1, 2d));
+            Assert.AreEqual(-expected, qdouble.FastModPower2(-value, 1, 2d));
+            Assert.AreEqual(expected, value % mod);
+            Assert.AreEqual(-expected, -value % -mod);
+        }
+
+        [TestMethod]
+        public void RemainderWithExtendedDivisorTest() {
+            qdouble divisor = new(3.5d, double.ScaleB(1d, -120));
+            qdouble remainder = 0.25d;
+            qdouble ordinary = divisor * 3d + remainder;
+            qdouble large = qdouble.Ldexp(divisor, 120) + remainder;
+
+            Assert.AreEqual(remainder, ordinary % divisor);
+            Assert.AreEqual(remainder, large % divisor);
+            Assert.AreEqual(-remainder, -large % -divisor);
+        }
+
+        [TestMethod]
         public void SpecialValuesTest() {
             qdouble zero = ddouble.Zero, minus_zero = ddouble.MinusZero;
             qdouble one = ddouble.One, infinity = ddouble.PositiveInfinity;

@@ -112,6 +112,11 @@ namespace DoubleDouble {
             return FromRational(mantissa, BigInteger.One, negative, bits.exponent - (4 * word_bits - 1));
         }
 
+        private BigInteger BinaryUnits() {
+            return (BinaryRounding.Units(hi.Hi) + BinaryRounding.Units(hi.Lo)) +
+                   (BinaryRounding.Units(lo.Hi) + BinaryRounding.Units(lo.Lo));
+        }
+
         private static qdouble FromRational(BigInteger numerator, BigInteger denominator, bool negative, int exponent = 0) {
             int scale = exponent + binary_unit_exponent;
             if (scale >= 0) {

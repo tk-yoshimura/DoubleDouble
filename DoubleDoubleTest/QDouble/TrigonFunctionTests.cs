@@ -306,6 +306,16 @@ namespace DoubleDoubleTest.QDouble {
             AssertSpecialArguments(pi_scaled: false);
         }
 
+        [TestMethod]
+        public void RadianReductionAcrossWordBoundaryTest() {
+            // The shift is a multiple of 64 at exponent 948.
+            for (int exponent = 947; exponent <= 949; exponent++) {
+                ddouble hi = new(double.ScaleB(1.125d, exponent), -double.ScaleB(1d, exponent - 55));
+                ddouble lo = new(0.125d, -double.ScaleB(1d, -60));
+                AssertBothSigns(new qdouble(hi, lo), pi_scaled: false);
+            }
+        }
+
         // Fixed-point pi from the Chudnovsky series, with 480 fractional decimal digits.
         private const string reference_pi_digits =
             "31415926535897932384626433832795028841971693993751058209749445923078164062862089" +

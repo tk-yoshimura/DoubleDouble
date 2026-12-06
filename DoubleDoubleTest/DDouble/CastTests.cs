@@ -374,6 +374,17 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void DecimalConversionReducesScaleToFitTest() {
+            Assert.AreEqual(0.1000000000000000055511151231m, (decimal)(ddouble)0.1d);
+            Assert.AreEqual(8.099999999999999644728632120m, (decimal)(ddouble)8.1d);
+            Assert.AreEqual(int.MinValue, decimal.GetBits((decimal)(ddouble)(-double.Epsilon))[3]);
+
+            double midpoint = double.ScaleB(1d, -29), offset = double.ScaleB(1d, -130);
+            Assert.AreEqual(0.0000000018626451492309570312m, (decimal)new ddouble(midpoint, -offset));
+            Assert.AreEqual(0.0000000018626451492309570313m, (decimal)new ddouble(midpoint, offset));
+        }
+
+        [TestMethod]
         [DataRow(double.NaN)]
         [DataRow(double.PositiveInfinity)]
         [DataRow(double.NegativeInfinity)]

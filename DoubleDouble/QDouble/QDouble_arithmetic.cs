@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace DoubleDouble {
     public sealed partial class qdouble {
         public static qdouble operator +(qdouble value) => value;
@@ -146,8 +144,105 @@ namespace DoubleDouble {
                 return a;
             }
 
-            BigInteger remainder = a.BinaryUnits() % b.BinaryUnits();
-            return FromRational(BigInteger.Abs(remainder), binary_denominator, IsNegative(a));
+            if (b.hi.Lo == 0d && ddouble.IsZero(b.lo)) {
+                double mod = double.Abs(b.hi.Hi);
+                if (double.Abs(a.hi.Hi) < mod) {
+                    return a;
+                }
+                if (a.hi.Lo == 0d && ddouble.IsZero(a.lo)) {
+                    return a.hi.Hi % mod;
+                }
+                if (double.IsPow2(mod)) {
+                    return FastModPower2(a, double.ILogB(mod), mod);
+                }
+
+                ddouble upper = new(a.hi.Hi % mod, ReduceComponent(a.hi.Lo, mod));
+                ddouble lower = new(ReduceComponent(a.lo.Hi, mod), ReduceComponent(a.lo.Lo, mod));
+                return NormalizeScalarRemainder(new qdouble(upper, lower), mod, IsNegative(a));
+            }
+
+            bool negative = IsNegative(a);
+            qdouble dividend = negative ? -a : a, divisor = Abs(b);
+            if (dividend < divisor) {
+                return a;
+            }
+
+            const int quotient_bits = FloatSplitter.MantissaBits - 2;
+            int divisor_exponent = ILogB(divisor);
+            while (true) {
+                // Keep each quotient digit within the precision of a binary64 integer.
+                int shift = int.Max(0, ILogB(dividend) - divisor_exponent - quotient_bits);
+                qdouble scaled_divisor = shift == 0 ? divisor : Ldexp(divisor, shift);
+                double quotient = double.Truncate(dividend.hi.Hi / scaled_divisor.hi.Hi);
+                qdouble remainder = SubtractRemainderProduct(dividend, scaled_divisor, quotient);
+                if (remainder < 0d) {
+                    remainder += scaled_divisor;
+                }
+                if (remainder >= scaled_divisor) {
+                    remainder -= scaled_divisor;
+                }
+
+                if (IsZero(remainder)) {
+                    return negative ? MinusZero : Zero;
+                }
+                if (shift == 0) {
+                    return negative ? -remainder : remainder;
+                }
+
+                dividend = remainder;
+            }
+        }
+
+        internal static qdouble FastModPower2(qdouble x, int mod_exp, double mod) {
+            double head = x.hi.Hi;
+            if (!double.IsFinite(head) || double.Abs(head) < mod) {
+                return x;
+            }
+
+            ddouble upper = ddouble.FastModPower2(x.hi, mod_exp, mod);
+            if (ddouble.IsZero(x.lo)) {
+                return upper;
+            }
+
+            ddouble lower = ddouble.FastModPower2(x.lo, mod_exp, mod);
+            return NormalizeScalarRemainder(new qdouble(upper, lower), mod, double.IsNegative(head));
+        }
+
+        private static double ReduceComponent(double component, double mod) {
+            return double.Abs(component) >= mod ? component % mod : component;
+        }
+
+        private static qdouble NormalizeScalarRemainder(qdouble remainder, double mod, bool negative) {
+            while (remainder.hi.Hi >= mod && remainder >= mod) {
+                remainder -= mod;
+            }
+            while (remainder.hi.Hi <= -mod && remainder <= -mod) {
+                remainder += mod;
+            }
+
+            if (IsZero(remainder)) {
+                return negative ? MinusZero : Zero;
+            }
+
+            return IsNegative(remainder) == negative ? remainder : remainder + (negative ? -mod : mod);
+        }
+
+        private static qdouble SubtractRemainderProduct(qdouble dividend, qdouble divisor, double quotient) {
+            if (quotient <= 1d) {
+                return quotient == 0d ? dividend : dividend - divisor;
+            }
+
+            (ddouble hi, ddouble lo) product = ddouble.Multiply(divisor.hi, quotient);
+            if (!ddouble.IsFinite(product.hi)) {
+                return Ldexp(SubtractRemainderProduct(Ldexp(dividend, -1), Ldexp(divisor, -1), quotient), 1);
+            }
+
+            (ddouble hi, ddouble lo) remainder = Subtract((dividend.hi, dividend.lo), product);
+            if (!ddouble.IsZero(divisor.lo)) {
+                remainder = Subtract(remainder, ddouble.Multiply(divisor.lo, quotient));
+            }
+
+            return new qdouble(remainder);
         }
 
         private static qdouble AddUnitChecked(qdouble value, int unit) {

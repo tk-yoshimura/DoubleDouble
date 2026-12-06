@@ -50,30 +50,5 @@ namespace DoubleDouble {
 
             return (exponent, rounded);
         }
-
-        internal static decimal ToDecimal(BigInteger magnitude, bool negative) {
-            BigInteger limit = (BigInteger)decimal.MaxValue;
-            if (magnitude > limit * Denominator) {
-                throw new OverflowException();
-            }
-
-            int scale = 28;
-            BigInteger scaled = magnitude * BigInteger.Pow(10, scale);
-            BigInteger significand = Round(scaled, Denominator);
-            while (significand > limit) {
-                scale--;
-                scaled /= 10;
-                significand = Round(scaled, Denominator);
-            }
-            while (scale > 0 && significand % 10 == 0) {
-                scale--;
-                significand /= 10;
-            }
-
-            return new decimal(
-                unchecked((int)(uint)(significand & uint.MaxValue)),
-                unchecked((int)(uint)((significand >> 32) & uint.MaxValue)),
-                unchecked((int)(uint)(significand >> 64)), negative, (byte)scale);
-        }
     }
 }
