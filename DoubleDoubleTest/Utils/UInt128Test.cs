@@ -275,6 +275,28 @@ namespace DoubleDoubleTest.Utils {
         }
 
         [TestMethod]
+        public void DecimalParsingAtDigitLimitWithFinalNewlineTest() {
+            // The legacy parser counts the final LF toward its 39-character limit and pads the last group.
+            foreach (int digits in new[] { 37, 38 }) {
+                string text = "1" + new string('0', digits - 1) + "\n";
+                BigInteger expected = BigInteger.Pow(10, digits);
+                Assert.IsTrue(UInt128.TryParse(text, out UInt128 result));
+                Assert.AreEqual(expected, (BigInteger)result);
+                Assert.AreEqual(expected, (BigInteger)UInt128.Parse(text));
+            }
+
+            string max_width = "1" + new string('0', 38);
+            Assert.AreEqual(BigInteger.Pow(10, 38), (BigInteger)UInt128.Parse(max_width));
+            Assert.IsFalse(UInt128.TryParse(max_width + "\n", out UInt128 overflowed));
+            Assert.AreEqual(UInt128.Zero, overflowed);
+            Assert.ThrowsExactly<OverflowException>(() => UInt128.Parse(max_width + "\n"));
+
+            // The internal reader also checks length when the caller has not validated it.
+            Assert.IsFalse(UInt128.TryParseDecimal(max_width + "\n", out overflowed));
+            Assert.AreEqual(UInt128.Zero, overflowed);
+        }
+
+        [TestMethod]
         [DataRow("\u0661")]
         [DataRow("00\u0661\n")]
         [DataRow("123\n456")]

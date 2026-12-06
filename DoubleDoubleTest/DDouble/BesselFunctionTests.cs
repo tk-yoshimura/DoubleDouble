@@ -7,6 +7,9 @@ using System.Linq;
 namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class BesselFunctionTests {
+        private const string Y0AtEight = "0.2235214893875662205273234004986203592748149307";
+        private const string Y1AtEight = "-0.1580604617312474942555552661874835503273440495";
+
         [TestMethod]
         [DataRow(-1d)]
         [DataRow(double.NaN)]
@@ -100,7 +103,9 @@ namespace DoubleDoubleTest.DDouble {
         [TestMethod]
         [DataRow(0.5d)]
         [DataRow(2.125d)]
+        [DataRow(38.87499999999999d)] // BitDecrement(38.875d)
         [DataRow(38.875d)]
+        [DataRow(38.87500000000001d)] // BitIncrement(38.875d)
         public void BesselHalfOrderClosedFormsTest(double argument) {
             const double tolerance = 5e-30;
             ddouble x = argument;
@@ -115,6 +120,38 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.AlmostEqual(-factor * ddouble.Expm1(-2d * x) / 2d, ddouble.BesselI(0.5d, x, scale: true), tolerance);
             PrecisionAssert.AlmostEqual(factor * (1d + ddouble.Exp(-2d * x)) / 2d, ddouble.BesselI(-0.5d, x, scale: true), tolerance);
             PrecisionAssert.AlmostEqual(1d / (x * factor), ddouble.BesselK(-0.5d, x, scale: true), tolerance);
+        }
+
+        [TestMethod]
+        public void BesselYIntegerOrdersAcrossSeriesBoundaryTest() {
+            const double cutoff = 5.5d;
+            const double tolerance = 5e-30;
+
+            // Start with order one so the backward recurrence can initialize the coefficients shared with order zero.
+            // Reference values come from the integer-order series in NIST DLMF 10.8.1 evaluated with 90 decimal digits.
+            foreach ((int order, double x, string expected) in new[] {
+                (1, 8d, Y1AtEight),
+                (1, cutoff, "-0.0237582389563896183261195792372005254741128557"),
+                (0, double.BitDecrement(cutoff), "-0.3394805928819110593904928582401863175911946056"),
+                (0, cutoff, "-0.3394805928819110382889377270962347930500071854"),
+                (0, double.BitIncrement(cutoff), "-0.3394805928819110171873825959520188731675393560"),
+                (0, 8d, Y0AtEight),
+            }) {
+                PrecisionAssert.AlmostEqual(expected, ddouble.BesselY(order, x), tolerance, $"Integer order {order}, x = {x:R}");
+                PrecisionAssert.AlmostEqual(expected, ddouble.BesselY((ddouble)order, x), tolerance, $"Real order {order}, x = {x:R}");
+            }
+        }
+
+        [TestMethod]
+        public void BesselYZeroOrderBeforeFirstOrderTest() {
+            const double x = 8d, tolerance = 5e-30;
+
+            // Order zero can initialize the coefficients reused by order one in the backward recurrence.
+            ddouble y0 = ddouble.BesselY(0, x);
+            ddouble y1 = ddouble.BesselY(1, x);
+
+            PrecisionAssert.AlmostEqual(Y0AtEight, y0, tolerance);
+            PrecisionAssert.AlmostEqual(Y1AtEight, y1, tolerance);
         }
 
         [TestMethod]
@@ -273,6 +310,51 @@ namespace DoubleDoubleTest.DDouble {
             Assert.AreEqual((ddouble)(expected_i * double.Epsilon), ddouble.BesselI(1, x));
             Assert.AreEqual((ddouble)(expected_i * double.Epsilon), ddouble.BesselI(-1d, x));
             Assert.AreEqual((ddouble)(expected_j * double.Epsilon), ddouble.BesselI(-1d, x, scale: true));
+        }
+
+        [TestMethod]
+        public void BesselFirstOrderAcrossNormalResultBoundaryTest() {
+            double cutoff = double.ScaleB(1d, -1021);
+            double min_normal = double.ScaleB(1d, -1022);
+
+            // Just below the cutoff, x/2 is halfway between the largest subnormal and the smallest normal.
+            // The first correction is negative for J1 and scaled I1 and positive for unscaled I1.
+            foreach ((double x, double expected_j, double expected_i) in new[] {
+                (double.BitDecrement(cutoff), double.BitDecrement(min_normal), min_normal),
+                (cutoff, min_normal, min_normal),
+                (double.BitIncrement(cutoff), double.BitIncrement(min_normal), double.BitIncrement(min_normal)),
+            }) {
+                Assert.AreEqual((ddouble)expected_j, ddouble.BesselJ(1, x));
+                Assert.AreEqual((ddouble)(-expected_j), ddouble.BesselJ(-1, x));
+                Assert.AreEqual((ddouble)expected_i, ddouble.BesselI(1, x));
+                Assert.AreEqual((ddouble)expected_j, ddouble.BesselI(1, x, scale: true));
+            }
+        }
+
+        [TestMethod]
+        public void BesselTinyArgumentRetainsReflectedEvenIntegerOffsetTest() {
+            double x = double.ScaleB(1d, -538);
+            ddouble above = new ddouble(-2d, double.Epsilon), below = new ddouble(-2d, -double.Epsilon);
+
+            // The singular term has magnitude 2^-1074 * (2/x)^2 = 16. The regular term rounds to zero.
+            PrecisionAssert.AlmostEqual(-16d, ddouble.BesselJ(above, x), 2e-30);
+            PrecisionAssert.AlmostEqual(16d, ddouble.BesselJ(below, x), 2e-30);
+            PrecisionAssert.AlmostEqual(-16d, ddouble.BesselI(above, x, scale: true), 2e-30);
+            PrecisionAssert.AlmostEqual(16d, ddouble.BesselI(below, x, scale: true), 2e-30);
+        }
+
+        [TestMethod]
+        [DataRow(171, double.PositiveInfinity)]
+        [DataRow(172, double.NegativeInfinity)]
+        [DataRow(173, double.PositiveInfinity)]
+        public void BesselSecondKindOverflowAtLargeOrderAndTinyArgumentTest(int order, double expected_reflected_y) {
+            double x = double.ScaleB(1d, -537);
+
+            // Gamma(n) * (2/x)^n exceeds the finite range. For integer n, Y(-n,x) = (-1)^n Y(n,x).
+            PrecisionAssert.IsNegativeInfinity(ddouble.BesselY(order, x));
+            Assert.AreEqual((ddouble)expected_reflected_y, ddouble.BesselY(-order, x));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(order, x));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(-order, x, scale: true));
         }
 
         [TestMethod]

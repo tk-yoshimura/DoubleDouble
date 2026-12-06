@@ -396,6 +396,14 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(double.NaN)]
+        [DataRow(double.PositiveInfinity)]
+        [DataRow(double.NegativeInfinity)]
+        public void DecimalConversionRejectsNonFiniteValuesTest(double value) {
+            Assert.ThrowsExactly<OverflowException>(() => _ = (decimal)(ddouble)value);
+        }
+
+        [TestMethod]
         [DataRow(0, 0x8000000000000000ul, 0ul)]
         [DataRow(0, 0ul, 1ul)]
         [DataRow(1, 0x7FFFFFFFFFFFFFFFul, ulong.MaxValue)]

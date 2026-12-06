@@ -89,6 +89,17 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void CompensatedAggregatesRetainLowComponentAfterCancellationTest() {
+            double correction = double.ScaleB(1d, -54), residual = double.ScaleB(1d, -110);
+            ddouble[] values = [1d + (ddouble)correction, 1d + (ddouble)residual, -2d, -correction];
+
+            //TODO CHECK [0051] Combining the last two terms into -2 - 2^-54 makes Sum and Average return zero.
+            // The exact sum remains 2^-110 and the mean becomes 2^-110 / 3.
+            Assert.AreEqual((ddouble)residual, values.Sum());
+            Assert.AreEqual((ddouble)(residual / 4d), values.Average());
+        }
+
+        [TestMethod]
         [DataRow(double.PositiveInfinity)]
         [DataRow(double.NegativeInfinity)]
         public void SumAndAverageWithInfinityTest(double infinity) {
@@ -101,6 +112,50 @@ namespace DoubleDoubleTest.DDouble {
             ddouble[] opposing = [infinity, 1d, -infinity];
             PrecisionAssert.IsNaN(opposing.Sum());
             PrecisionAssert.IsNaN(opposing.Average());
+        }
+
+        [TestMethod]
+        [DataRow(1d)]
+        [DataRow(-1d)]
+        public void SumAtFiniteOverflowBoundaryTest(double sign) {
+            double head = sign * double.MaxValue;
+            double midpoint = double.ScaleB(1d, 970), below = double.BitDecrement(midpoint);
+
+            // The overflow midpoint is half the distance from double.MaxValue to 2^1024.
+            ddouble[] finite = [head, sign * below];
+            Assert.AreEqual(new ddouble(head, sign * below), finite.Sum());
+
+            ddouble infinity = sign > 0d ? ddouble.PositiveInfinity : ddouble.NegativeInfinity;
+            foreach (double term in new[] { midpoint, double.BitIncrement(midpoint) }) {
+                ddouble[] overflow = [head, sign * term, -sign];
+                Assert.AreEqual(infinity, overflow.Sum());
+            }
+        }
+
+        [TestMethod]
+        [DataRow(1d)]
+        [DataRow(-1d)]
+        public void CompensatedAggregatesAtDifferenceOverflowBoundaryTest(double sign) {
+            double pivot = double.ScaleB(1d, 1023), offset = double.ScaleB(1d, 969);
+            double head = double.MaxValue - pivot;
+            ddouble first = new ddouble(-sign * pivot, sign * offset);
+
+            // The exact sum is sign * (head + offset + low). At low = 0 its high word rounds down in magnitude.
+            foreach (double low in new[] { -offset / 2d, 0d }) {
+                ddouble[] values = [first, new ddouble(sign * double.MaxValue, sign * low), 0d];
+                ddouble expected = new ddouble(sign * head, sign * (offset + low));
+
+                Assert.AreEqual(expected, values.Sum());
+                Assert.AreEqual(expected / 3d, values.Average());
+            }
+
+            ddouble[] above = [first, new ddouble(sign * double.MaxValue, sign * offset)];
+            double expected_sum = sign * double.BitDecrement(pivot);
+
+            //TODO CHECK [0052] Appending zero to above makes Sum and Average return infinity with sign -sign.
+            // The exact sum remains expected_sum and the exact mean becomes expected_sum / 3.
+            Assert.AreEqual((ddouble)expected_sum, above.Sum());
+            Assert.AreEqual((ddouble)(expected_sum / 2d), above.Average());
         }
 
         [TestMethod]

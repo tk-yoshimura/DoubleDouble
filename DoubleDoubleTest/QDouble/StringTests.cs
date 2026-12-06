@@ -131,6 +131,8 @@ namespace DoubleDoubleTest.QDouble {
         [DataRow("1.+2")]
         [DataRow("1.25E-")]
         [DataRow("1e+-2")]
+        [DataRow("12e")]
+        [DataRow("12.34e-5x")]
         [DataRow("1e2.0")]
         [DataRow("1e+2\n")]
         [DataRow("1.25\n")]

@@ -439,6 +439,20 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(3d, double.NegativeInfinity)]
+        [DataRow(2d, double.PositiveInfinity)]
+        [DataRow(0.5d, double.PositiveInfinity)]
+        [DataRow(-3d, -0d)]
+        [DataRow(-2d, 0d)]
+        [DataRow(-0.5d, 0d)]
+        public void PowWithNegativeInfinityUsesExponentParityTest(double exponent, double expected) {
+            ddouble actual = ddouble.Pow(ddouble.NegativeInfinity, exponent);
+
+            Assert.AreEqual((ddouble)expected, actual);
+            Assert.AreEqual(double.IsNegative(expected), ddouble.IsNegative(actual));
+        }
+
+        [TestMethod]
         public void PowPreservesParityBeyondLongRangeTest() {
             ddouble even = double.ScaleB(1d, 63), odd = even + 1d;
             PrecisionAssert.IsPositiveInfinity(ddouble.Pow(-2d, even));

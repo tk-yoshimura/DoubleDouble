@@ -406,6 +406,8 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow(".5")]
         [DataRow("1.")]
         [DataRow("1e+")]
+        [DataRow("12e")]
+        [DataRow("12.34e+")]
         [DataRow("-")]
         public void ParseRejectsMissingDigitsTest(string text) {
             Assert.IsFalse(ddouble.TryParse(text, out ddouble result));
@@ -474,9 +476,12 @@ namespace DoubleDoubleTest.DDouble {
         [DataRow("1\n\n")]
         [DataRow("1\r\n")]
         [DataRow("inf\n")]
+        [DataRow("12.34e-5x\n")]
+        [DataRow("12.34e-5 \n")]
         public void ParseFinalNewlineKeepsNumericGrammarTest(string text) {
             Assert.IsFalse(ddouble.TryParse(text, out ddouble result));
             PrecisionAssert.IsPlusZero(result);
+            Assert.ThrowsExactly<FormatException>(() => ddouble.Parse(text));
         }
 
         [TestMethod]

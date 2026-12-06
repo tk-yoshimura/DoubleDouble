@@ -120,6 +120,16 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void LogBetaRejectsInfiniteShapeTest() {
+            foreach (double shape in new[] { 0.5d, 1d, 2d }) {
+                PrecisionAssert.IsNaN(ddouble.LogBeta(double.PositiveInfinity, shape));
+                PrecisionAssert.IsNaN(ddouble.LogBeta(shape, double.PositiveInfinity));
+                PrecisionAssert.IsNaN(ddouble.Beta(double.PositiveInfinity, shape));
+                PrecisionAssert.IsNaN(ddouble.Beta(shape, double.PositiveInfinity));
+            }
+        }
+
+        [TestMethod]
         public void IncompleteBetaRegularizedTest() {
             foreach (ddouble b in tests_ab) {
                 foreach (ddouble a in tests_ab) {
@@ -197,6 +207,23 @@ namespace DoubleDoubleTest.DDouble {
             ddouble lower_scaled = ddouble.Ldexp(lower, scale), upper_scaled = ddouble.Ldexp(complement, scale);
             PrecisionAssert.AlmostEqual(1d, lower_scaled * lower_scaled * (6d + lower * (-8d + 3d * lower)), 3e-29);
             PrecisionAssert.AlmostEqual(1d, upper_scaled * upper_scaled * (6d + complement * (-8d + 3d * complement)), 3e-16);
+        }
+
+        [TestMethod]
+        [DataRow(-537, 2)]
+        [DataRow(-538, 1)]
+        [DataRow(-539, 0)]
+        [DataRow(-540, 0)]
+        [DataRow(-541, 0)]
+        public void InverseIncompleteBetaArcsineAtSubnormalLimitTest(int exponent, int expected_units) {
+            ddouble p = double.ScaleB(1d, exponent);
+            ddouble expected = expected_units * double.Epsilon;
+
+            // The arcsine quantile is sin(pi*p/2)^2. Here (pi*p/2)^2 suffices to round to binary64 subnormal units.
+            ddouble lower = ddouble.InverseIncompleteBeta(p, 0.5d, 0.5d);
+            Assert.AreEqual(expected, lower);
+            Assert.IsFalse(ddouble.IsNegative(lower));
+            Assert.AreEqual(1d - expected, ddouble.InverseIncompleteBeta(1d - p, 0.5d, 0.5d));
         }
 
         [TestMethod]
