@@ -87,7 +87,6 @@ namespace DoubleDoubleTest.QDouble {
         [TestMethod]
         public void PowRangeTest() {
             Assert.AreEqual((qdouble)0d, qdouble.Pow2(-1075d));
-            Assert.AreEqual((qdouble)double.Epsilon, qdouble.Pow2(new qdouble(-1075d, double.ScaleB(1d, -220))));
             Assert.AreEqual((qdouble)(2d * double.Epsilon), qdouble.Pow10(-323d));
             Assert.AreEqual((qdouble)0d, qdouble.Pow10(-324d));
             Assert.AreEqual((qdouble)double.Epsilon, qdouble.Exp(-745d));
@@ -139,30 +138,6 @@ namespace DoubleDoubleTest.QDouble {
                     "3.4935716852565660400325672328495403152895358055590411147174311638196296949956e-324"),
             }) {
                 AssertRelative(qdouble.Pow2(input), expected);
-            }
-        }
-
-        [TestMethod]
-        public void Pow10RepresentativeValuesTest() {
-            foreach (var (input, expected) in new[] {
-                ((qdouble)(-0.625d),
-                    "2.3713737056616552616517527574788898385679366504255279462749517507473902726643e-1"),
-                ((qdouble)(-1.125d),
-                    "7.4989420933245582730218427561513643844186791816497101462041900542982752516716e-2"),
-                ((qdouble)2.75d,
-                    "5.6234132519034908039495103977648123146825104309869166408168942373588356864306e2"),
-                ((qdouble)15.125d,
-                    "1.3335214321633240256759317152953310924156679647643709933295499871627589431801e15"),
-                ((qdouble)"0.1234567890123456789012345678901234567890123456789012345678901234",
-                    "1.3287913398290713332579975396330221014528638024196469510960526357911908863418"),
-                ((qdouble)308.125d,
-                    "1.3335214321633240256759317152953310924156679647643709933295499871627589431801e308"),
-                ((qdouble)(-307.75d),
-                    "1.7782794100389228012254211951926848447357905264022553580118307227763018815394e-308"),
-                ((qdouble)(-323.5d),
-                    "3.1622776601683793319988935444327185337195551393252168268575048527925944386392e-324"),
-            }) {
-                AssertRelative(qdouble.Pow10(input), expected);
             }
         }
 

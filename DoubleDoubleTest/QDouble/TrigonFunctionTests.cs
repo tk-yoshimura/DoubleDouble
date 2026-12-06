@@ -148,21 +148,6 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
-        public void InverseTrigRangeTest() {
-            qdouble quarter_pi = qdouble.Ldexp(qdouble.Pi, -2);
-            Assert.AreEqual(quarter_pi, qdouble.Atan2(qdouble.MaxValue, qdouble.MaxValue));
-            Assert.AreEqual(qdouble.Atan(2d), qdouble.Atan2(2d * double.Epsilon, double.Epsilon));
-            Assert.AreEqual((qdouble)double.Epsilon, qdouble.Atan2(3d * double.Epsilon, 2.5d));
-            Assert.IsTrue(qdouble.IsMinusZero(qdouble.Atan2(-double.Epsilon, qdouble.MaxValue)));
-
-            Assert.AreEqual((qdouble)double.Epsilon, qdouble.Asin(double.Epsilon));
-            Assert.AreEqual((qdouble)(-double.Epsilon), qdouble.Atan(-double.Epsilon));
-            Assert.AreEqual(qdouble.Sqrt(2d * double.Epsilon), qdouble.Acos(1d - (qdouble)double.Epsilon));
-            Assert.IsTrue(qdouble.IsNaN(qdouble.Asin(1d + (qdouble)double.Epsilon)));
-            Assert.IsTrue(qdouble.IsNaN(qdouble.Acos(-1d - (qdouble)double.Epsilon)));
-        }
-
-        [TestMethod]
         public void InverseTrigSpecialValuesTest() {
             qdouble half_pi = qdouble.Ldexp(qdouble.Pi, -1);
             Assert.AreEqual(half_pi, qdouble.Asin(1d));

@@ -82,17 +82,8 @@ namespace DoubleDouble {
 
             bool horizontal = Abs(x) >= Abs(y);
             qdouble numerator = horizontal ? y : x, denominator = horizontal ? x : y;
-            int exponent = ILogB(denominator);
-            qdouble ratio;
-            if (ILogB(numerator) - exponent < NormalMinExponent) {
-                // Round once when the ratio may be subnormal.
-                ratio = FromRational(BigInteger.Abs(numerator.BinaryUnits()), BigInteger.Abs(denominator.BinaryUnits()),
-                    IsNegative(numerator) != IsNegative(denominator));
-            }
-            else {
-                ratio = Ldexp(numerator, -exponent) / Ldexp(denominator, -exponent);
-            }
-
+            qdouble ratio = numerator / denominator;
+            
             qdouble angle = Atan(ratio);
             if (horizontal) {
                 return IsPositive(x) ? angle : angle + CopySign(Pi, y);

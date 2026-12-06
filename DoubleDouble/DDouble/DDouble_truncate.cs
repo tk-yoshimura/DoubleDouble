@@ -13,38 +13,13 @@
         }
 
         public static ddouble Round(ddouble x) {
-            if (ddouble.IsNegative(x)) {
-                ddouble n = Ceiling(x);
-                ddouble f = x - n;
-
-                if (f < -0.5) {
-                    return n - 1d;
-                }
-                if (f > -0.5) {
-                    return n;
-                }
-
-                double nhi_half = double.ScaleB(n.Hi, -1), nlo_half = double.ScaleB(n.Lo, -1);
-                bool is_odd = (nhi_half != double.Truncate(nhi_half)) ^ (nlo_half != double.Truncate(nlo_half));
-
-                return is_odd ? n - 1d : n;
+            ddouble integer = Truncate(x);
+            ddouble fraction = Abs(x - integer);
+            if (fraction > 0.5d || (fraction == 0.5d && !IsZero(FastModPower2(integer, 1, 2d)))) {
+                return integer + (IsNegative(x) ? -1d : 1d);
             }
-            else {
-                ddouble n = Floor(x);
-                ddouble f = x - n;
 
-                if (f > 0.5) {
-                    return n + 1d;
-                }
-                if (f < 0.5) {
-                    return n;
-                }
-
-                double nhi_half = double.ScaleB(n.Hi, -1), nlo_half = double.ScaleB(n.Lo, -1);
-                bool is_odd = (nhi_half != double.Truncate(nhi_half)) ^ (nlo_half != double.Truncate(nlo_half));
-
-                return is_odd ? n + 1d : n;
-            }
+            return integer;
         }
 
         public static ddouble Truncate(ddouble x) {

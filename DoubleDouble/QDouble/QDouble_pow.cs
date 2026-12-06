@@ -161,12 +161,7 @@ namespace DoubleDouble {
                 return Zero;
             }
 
-            if (result_exponent >= NormalMinExponent && result_exponent < 1023) {
-                return Ldexp(value, exponent);
-            }
-
-            // Scale the sum once near the subnormal and overflow boundaries.
-            return FromRational(value.BinaryUnits(), BigInteger.One, false, exponent - binary_unit_exponent);
+            return Ldexp(value, exponent);
         }
 
         private static qdouble Pow2Polynomial(qdouble x, int degree) {
