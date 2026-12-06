@@ -449,11 +449,27 @@ namespace DoubleDouble {
             int exp = int.Max(ILogB(a) + b_exp, ILogB(c));
             ddouble x = Ldexp(a, b_exp - exp), y = Ldexp(b, -b_exp), z = Ldexp(c, -exp);
 
-            (ddouble product, ddouble correction) = Multiply(x, y);
-            (double sum, double error) = TwoSum(product.hi, z.hi);
-            ddouble tail = (ddouble)product.lo + z.lo + error + correction;
+            return Ldexp(AddProduct(Multiply(x, y), z), exp);
+        }
 
-            return Ldexp(sum + tail, exp);
+        internal static ddouble FusedMultiplyAdd(ddouble a, double b, ddouble c) {
+            if (IsZero(a) || b == 0d) {
+                return c;
+            }
+
+            int b_exp = double.ILogB(b);
+            int exp = int.Max(ILogB(a) + b_exp, ILogB(c));
+            ddouble x = Ldexp(a, b_exp - exp), z = Ldexp(c, -exp);
+            double y = double.ScaleB(b, -b_exp);
+            return Ldexp(AddProduct(Multiply(x, y), z), exp);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static ddouble AddProduct((ddouble hi, ddouble lo) product, ddouble addend) {
+            (ddouble hi, ddouble correction) = product;
+            (double sum, double error) = TwoSum(hi.hi, addend.hi);
+            ddouble tail = (ddouble)hi.lo + addend.lo + error + correction;
+            return sum + tail;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -513,6 +529,23 @@ namespace DoubleDouble {
             return (s, c);
         }
 
+        internal static (ddouble hi, ddouble lo) TwoSum(ddouble a, double b) {
+            if (IsZero(a)) {
+                return (b == 0d ? a.hi + b : b, Zero);
+            }
+            if (b == 0d) {
+                return (a, Zero);
+            }
+
+            (double head, double head_error) = double.Abs(a.hi) >= double.Abs(b)
+                ? TwoSum(a.hi, b) : TwoSum(b, a.hi);
+            if (!double.IsFinite(head)) {
+                return (head, Zero);
+            }
+
+            return RenormalizeSum(head, head_error, a.lo, 0d);
+        }
+
         internal static (ddouble hi, ddouble lo) TwoSum(ddouble a, ddouble b) {
             if (IsZero(a)) {
                 return (IsZero(b) ? (ddouble)(a.hi + b.hi) : b, Zero);
@@ -528,6 +561,11 @@ namespace DoubleDouble {
             }
 
             (double tail, double tail_error) = TwoSum(a.lo, b.lo);
+            return RenormalizeSum(head, head_error, tail, tail_error);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static (ddouble hi, ddouble lo) RenormalizeSum(double head, double head_error, double tail, double tail_error) {
             (double middle, double middle_error) = TwoSum(head_error, tail);
             (double sum, double sum_error) = TwoSum(head, middle);
             if (!double.IsFinite(sum)) {

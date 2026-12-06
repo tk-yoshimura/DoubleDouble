@@ -9,8 +9,10 @@ namespace DoubleDouble {
         public static qdouble operator checked ++(qdouble value) => AddUnitChecked(value, 1);
         public static qdouble operator checked --(qdouble value) => AddUnitChecked(value, -1);
 
-        public static qdouble operator +(qdouble a, double b) => a + (ddouble)b;
-        public static qdouble operator +(double a, qdouble b) => (ddouble)a + b;
+        public static qdouble operator +(qdouble a, double b) {
+            return new qdouble(Add(a.hi, b, a.lo));
+        }
+        public static qdouble operator +(double a, qdouble b) => b + a;
 
         public static qdouble operator +(qdouble a, long b) => a + (ddouble)b;
         public static qdouble operator +(long a, qdouble b) => (ddouble)a + b;
@@ -29,8 +31,10 @@ namespace DoubleDouble {
             return new qdouble(Add((a.hi, a.lo), (b.hi, b.lo)));
         }
 
-        public static qdouble operator -(qdouble a, double b) => a - (ddouble)b;
-        public static qdouble operator -(double a, qdouble b) => (ddouble)a - b;
+        public static qdouble operator -(qdouble a, double b) => a + (-b);
+        public static qdouble operator -(double a, qdouble b) {
+            return new qdouble(Add(-b.hi, a, -b.lo));
+        }
 
         public static qdouble operator -(qdouble a, long b) => a - (ddouble)b;
         public static qdouble operator -(long a, qdouble b) => (ddouble)a - b;
@@ -92,7 +96,13 @@ namespace DoubleDouble {
         }
 
         public static qdouble operator /(double a, qdouble b) {
-            return new qdouble(Divide(a, (b.hi, b.lo), a / b.hi));
+            ddouble hi = a / b.hi;
+            if (!ddouble.IsFinite(hi) || ddouble.IsZero(hi)) {
+                return hi;
+            }
+
+            (ddouble prod_hi, ddouble prod_lo) = Multiply(hi, b.hi, hi, b.lo);
+            return new qdouble(RefineQuotient(hi, Add(-prod_hi, a, -prod_lo), (b.hi, b.lo)));
         }
 
         public static qdouble operator /(qdouble a, long b) => a / (ddouble)b;
@@ -115,7 +125,13 @@ namespace DoubleDouble {
         }
 
         public static qdouble operator /(ddouble a, qdouble b) {
-            return new qdouble(Divide(a, (b.hi, b.lo), a / b.hi));
+            ddouble hi = a / b.hi;
+            if (!ddouble.IsFinite(hi) || ddouble.IsZero(hi)) {
+                return hi;
+            }
+
+            (ddouble prod_hi, ddouble prod_lo) = Multiply(hi, b.hi, hi, b.lo);
+            return new qdouble(RefineQuotient(hi, Add(a, -prod_hi, -prod_lo), (b.hi, b.lo)));
         }
 
         public static qdouble operator /(qdouble a, qdouble b) {
@@ -143,14 +159,21 @@ namespace DoubleDouble {
             return result;
         }
 
+        private static (ddouble hi, ddouble lo) Add(ddouble a, double b, ddouble lower) {
+            return Add(ddouble.TwoSum(a, b), lower);
+        }
+
         private static (ddouble hi, ddouble lo) Add(ddouble a, ddouble b, ddouble lower) {
-            (ddouble upper, ddouble upper_error) = ddouble.TwoSum(a, b);
+            return Add(ddouble.TwoSum(a, b), lower);
+        }
+
+        private static (ddouble hi, ddouble lo) Add((ddouble hi, ddouble lo) upper, ddouble lower) {
             if (ddouble.IsZero(lower)) {
-                return (upper, upper_error);
+                return upper;
             }
 
-            (ddouble middle, ddouble middle_error) = ddouble.TwoSum(upper_error, lower);
-            (ddouble hi, ddouble lo) = ddouble.TwoSum(upper, middle);
+            (ddouble middle, ddouble middle_error) = ddouble.TwoSum(upper.lo, lower);
+            (ddouble hi, ddouble lo) = ddouble.TwoSum(upper.hi, middle);
 
             return Normalize(hi, lo + middle_error);
         }
@@ -218,13 +241,7 @@ namespace DoubleDouble {
             return Normalize(hi, lo);
         }
 
-        private static (ddouble hi, ddouble lo) Divide(ddouble a, (ddouble hi, ddouble lo) b, ddouble hi) {
-            if (!ddouble.IsFinite(hi) || ddouble.IsZero(hi)) {
-                return (hi, ddouble.Zero);
-            }
-
-            (ddouble prod_hi, ddouble prod_lo) = Multiply(hi, b.hi, hi, b.lo);
-            (ddouble hi, ddouble lo) hirem = Add(a, -prod_hi, -prod_lo);
+        private static (ddouble hi, ddouble lo) RefineQuotient(ddouble hi, (ddouble hi, ddouble lo) hirem, (ddouble hi, ddouble lo) b) {
             ddouble lo = hirem.hi / b.hi;
             (ddouble hi, ddouble lo) lorem = Subtract(hirem, Multiply(lo, b.hi, lo, b.lo));
             lo += lorem.hi / b.hi;

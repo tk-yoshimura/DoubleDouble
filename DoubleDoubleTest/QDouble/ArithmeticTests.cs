@@ -218,6 +218,10 @@ namespace DoubleDoubleTest.QDouble {
 
             AssertParts(expected_hi, u, value + 1d);
             AssertParts(expected_hi, u, 1d + value);
+
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.MinusZero + (-0d)));
+            Assert.IsTrue(qdouble.IsMinusZero(-0d + qdouble.MinusZero));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.PositiveInfinity + double.NegativeInfinity));
         }
 
         [TestMethod]
@@ -227,6 +231,10 @@ namespace DoubleDoubleTest.QDouble {
 
             AssertParts(new ddouble(t, u), ddouble.Zero, value - 1d);
             AssertParts(new ddouble(-t, -u), ddouble.Zero, 1d - value);
+
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.MinusZero - 0d));
+            Assert.IsTrue(qdouble.IsMinusZero(-0d - qdouble.Zero));
+            Assert.IsTrue(qdouble.IsPlusZero(1d - qdouble.One));
         }
 
         [TestMethod]
