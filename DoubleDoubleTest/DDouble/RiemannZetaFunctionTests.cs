@@ -7,6 +7,31 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class RiemannZetaFunctionTests {
         [TestMethod]
+        [DataRow(-100)]
+        [DataRow(-140)]
+        [DataRow(-170)]
+        public void ZetaAndEtaAtLargeNegativeEvenIntegersTest(int argument) {
+            Assert.AreEqual(ddouble.Zero, ddouble.RiemannZeta(argument));
+            Assert.AreEqual(ddouble.Zero, ddouble.DirichletEta(argument));
+            //TODO CHECK Zeta(-172) returns NaN. The negative even integer is a trivial zero.
+        }
+
+        [TestMethod]
+        [DataRow(-149, -1)]
+        [DataRow(-151, 1)]
+        [DataRow(-169, -1)]
+        public void ZetaAndEtaAtLargeNegativeOddIntegersTest(int argument, int zetaSign) {
+            // Evaluate the reflection formula in log space. Zeta(1 - argument) is within 2^-149 of 1.
+            ddouble log_magnitude = ddouble.LogGamma(1d - argument) + argument * ddouble.Log(2d * ddouble.Pi) - ddouble.Log(ddouble.Pi);
+            ddouble zeta = zetaSign * ddouble.Exp(log_magnitude);
+            ddouble eta = -ddouble.Ldexp(zeta, 1 - argument);
+
+            PrecisionAssert.AlmostEqual(zeta, ddouble.RiemannZeta(argument), 2e-29);
+            PrecisionAssert.AlmostEqual(eta, ddouble.DirichletEta(argument), 2e-29);
+            //TODO CHECK Zeta(-171) returns +Infinity. The log-space reflection formula gives about 1.282e172.
+        }
+
+        [TestMethod]
         public void RiemannZetaTest() {
             ddouble[] expecteds = {
                 "0",

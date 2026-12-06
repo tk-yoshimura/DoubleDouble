@@ -8,6 +8,237 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class BesselFunctionTests {
         [TestMethod]
+        [DataRow(-1d)]
+        [DataRow(double.NaN)]
+        public void BesselRejectsInvalidArgumentTest(double x) {
+            ddouble fractional_order = 0.5d;
+
+            PrecisionAssert.IsNaN(ddouble.BesselJ(1, x));
+            PrecisionAssert.IsNaN(ddouble.BesselJ(fractional_order, x));
+            PrecisionAssert.IsNaN(ddouble.BesselY(1, x));
+            PrecisionAssert.IsNaN(ddouble.BesselY(fractional_order, x));
+            PrecisionAssert.IsNaN(ddouble.BesselI(1, x));
+            PrecisionAssert.IsNaN(ddouble.BesselI(fractional_order, x));
+            PrecisionAssert.IsNaN(ddouble.BesselK(1, x));
+            PrecisionAssert.IsNaN(ddouble.BesselK(fractional_order, x));
+        }
+
+        [TestMethod]
+        [DataRow(-17)]
+        [DataRow(-16)]
+        [DataRow(16)]
+        [DataRow(17)]
+        public void BesselIntegerOrderOverloadsAtRecurrenceBoundaryTest(int order) {
+            ddouble nu = order, x = 8d;
+            const double tolerance = 2e-30;
+
+            PrecisionAssert.AlmostEqual(ddouble.BesselJ(nu, x), ddouble.BesselJ(order, x), tolerance);
+            PrecisionAssert.AlmostEqual(ddouble.BesselY(nu, x), ddouble.BesselY(order, x), tolerance);
+            PrecisionAssert.AlmostEqual(ddouble.BesselI(nu, x, scale: true), ddouble.BesselI(order, x, scale: true), tolerance);
+            PrecisionAssert.AlmostEqual(ddouble.BesselK(nu, x, scale: true), ddouble.BesselK(order, x, scale: true), tolerance);
+        }
+
+        [TestMethod]
+        [DataRow(0.5d)]
+        [DataRow(17.25d)]
+        public void BesselPositiveInfinityLimitsTest(double order) {
+            ddouble infinity = ddouble.PositiveInfinity;
+
+            PrecisionAssert.IsPlusZero(ddouble.BesselJ(order, infinity));
+            PrecisionAssert.IsPlusZero(ddouble.BesselY(order, infinity));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselI(order, infinity));
+            PrecisionAssert.IsPlusZero(ddouble.BesselI(order, infinity, scale: true));
+            PrecisionAssert.IsPlusZero(ddouble.BesselK(order, infinity));
+            PrecisionAssert.IsPlusZero(ddouble.BesselK(order, infinity, scale: true));
+        }
+
+        [TestMethod]
+        [DataRow(-17d, double.PositiveInfinity)]
+        [DataRow(17d, double.NegativeInfinity)]
+        [DataRow(17.25d, double.NegativeInfinity)]
+        public void BesselIntegerAndPositiveOrdersAtZeroTest(double order, double expected_y) {
+            PrecisionAssert.AreEqual(0d, ddouble.BesselJ(order, 0d));
+            PrecisionAssert.AreEqual(expected_y, ddouble.BesselY(order, 0d));
+            PrecisionAssert.AreEqual(0d, ddouble.BesselI(order, 0d));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(order, 0d));
+        }
+
+        [TestMethod]
+        [DataRow(-16.25d, double.PositiveInfinity, double.NegativeInfinity)]
+        [DataRow(-17.25d, double.NegativeInfinity, double.PositiveInfinity)]
+        public void BesselJAndYNegativeFractionalOrdersAtZeroTest(double order, double expected_j, double expected_y) {
+            PrecisionAssert.AreEqual(expected_j, ddouble.BesselJ(order, 0d));
+            PrecisionAssert.AreEqual(expected_y, ddouble.BesselY(order, 0d));
+            //TODO CHECK BesselI(-16.25, 0) returns zero. The right-hand limit is +Infinity.
+        }
+
+        [TestMethod]
+        [DataRow(-0.5d)]
+        [DataRow(-16.5d)]
+        [DataRow(-17.5d)]
+        public void BesselYNegativeHalfOrdersAtZeroTest(double order) {
+            PrecisionAssert.AreEqual(0d, ddouble.BesselY(order, 0d));
+        }
+
+        [TestMethod]
+        [DataRow(0.5d)]
+        [DataRow(2.125d)]
+        [DataRow(38.875d)]
+        public void BesselHalfOrderClosedFormsTest(double argument) {
+            const double tolerance = 5e-30;
+            ddouble x = argument;
+            ddouble factor = ddouble.Sqrt(2d / (ddouble.Pi * x));
+            ddouble sine = factor * ddouble.Sin(x), cosine = factor * ddouble.Cos(x);
+
+            // NIST DLMF 10.16.1 and 10.39.1–2 give the half-order closed forms.
+            PrecisionAssert.AlmostEqual(sine, ddouble.BesselJ(0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(cosine, ddouble.BesselJ(-0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(-cosine, ddouble.BesselY(0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(sine, ddouble.BesselY(-0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(-factor * ddouble.Expm1(-2d * x) / 2d, ddouble.BesselI(0.5d, x, scale: true), tolerance);
+            PrecisionAssert.AlmostEqual(factor * (1d + ddouble.Exp(-2d * x)) / 2d, ddouble.BesselI(-0.5d, x, scale: true), tolerance);
+            PrecisionAssert.AlmostEqual(1d / (x * factor), ddouble.BesselK(-0.5d, x, scale: true), tolerance);
+        }
+
+        [TestMethod]
+        public void ModifiedBesselScalingAtLargeArgumentTest() {
+            ddouble x = 1024d;
+            PrecisionAssert.AlmostEqual(1d / ddouble.Sqrt(2d * ddouble.Pi * x), ddouble.BesselI(0.5d, x, scale: true), 1e-30);
+            PrecisionAssert.AlmostEqual(ddouble.Sqrt(ddouble.Pi / (2d * x)), ddouble.BesselK(0.5d, x, scale: true), 1e-30);
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselI(0.5d, x));
+            PrecisionAssert.IsPlusZero(ddouble.BesselK(0.5d, x));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselI(0.5d, double.MaxValue));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselI(17, double.MaxValue));
+            //TODO CHECK At double.MaxValue, scaled I(0.5) and K(0.5) return zero. The closed forms give
+            // about 2.98e-155 and 9.35e-155, respectively.
+        }
+
+        [TestMethod]
+        public void BesselKWithOverflowingRecurrenceSeedTest() {
+            ddouble x = double.ScaleB(1d, -68);
+            ddouble expected_k14 = ddouble.Ldexp(6_227_020_800d, 965); // 13! * (2 / x)^14 / 2
+
+            PrecisionAssert.AlmostEqual(expected_k14, ddouble.BesselK(14, x), 1e-30);
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(15, x));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(17, x));
+            //TODO CHECK At x = 2^-600, K(0) and K(1) return +Infinity. The small-x expansions give
+            // finite values near 416 and 2^600 at that input.
+        }
+
+        [TestMethod]
+        [DataRow(0, 1, -12, 8d)]
+        [DataRow(0, -1, -12, 8d)]
+        [DataRow(0, 1, -13, 8d)]
+        [DataRow(0, -1, -13, 8d)]
+        [DataRow(-2, -1, -60, 8d)]
+        [DataRow(1, 1, -24, 0.5d)]
+        [DataRow(16, 1, -20, 18d)]
+        [DataRow(-17, -1, -20, 18d)]
+        [DataRow(1, 1, -13, 38.5d)]
+        public void BesselJYCrossProductNearIntegerOrderTest(int order, int sign, int exponent, double argument) {
+            ddouble nu = new ddouble(order, sign * double.ScaleB(1d, exponent));
+            ddouble x = argument;
+
+            // NIST DLMF 10.5.2 gives J_(nu+1) Y_nu - J_nu Y_(nu+1) = 2/(pi*x).
+            ddouble cross_product = ddouble.BesselJ(nu + 1d, x) * ddouble.BesselY(nu, x)
+                                  - ddouble.BesselJ(nu, x) * ddouble.BesselY(nu + 1d, x);
+
+            PrecisionAssert.AlmostEqual(2d / (ddouble.Pi * x), cross_product, 1e-29);
+        }
+
+        [TestMethod]
+        [DataRow(-535)]
+        [DataRow(-537)]
+        public void BesselHalfOrderAtSubnormalSquaredArgumentTest(int exponent) {
+            ddouble x = double.ScaleB(1d, exponent);
+            ddouble large = ddouble.Sqrt(2d / (ddouble.Pi * x)), small = x * large;
+            const double tolerance = 5e-30;
+
+            // At these arguments the half-order closed forms reduce to their leading terms.
+            PrecisionAssert.AlmostEqual(small, ddouble.BesselJ(0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(large, ddouble.BesselJ(-0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(-large, ddouble.BesselY(0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(small, ddouble.BesselY(-0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(small, ddouble.BesselI(0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(large, ddouble.BesselI(-0.5d, x), tolerance);
+            PrecisionAssert.AlmostEqual(1d / small, ddouble.BesselK(0.5d, x), tolerance);
+            //TODO CHECK At x = 2^-538 the same J, Y, I and K calls return zero or infinity. All seven leading terms are finite and nonzero.
+        }
+
+        [TestMethod]
+        [DataRow(-14.25d, -70, double.PositiveInfinity)]
+        [DataRow(-15.25d, -66, double.NegativeInfinity)]
+        public void BesselJIOverflowInPowerSeriesTest(double order, int exponent, double expected) {
+            ddouble x = double.ScaleB(1d, exponent);
+
+            // The power (x/2)^nu is finite. Dividing by Gamma(1 + nu) overflows the leading term.
+            Assert.AreEqual((ddouble)expected, ddouble.BesselJ(order, x));
+            Assert.AreEqual((ddouble)expected, ddouble.BesselI(order, x));
+            Assert.AreEqual((ddouble)expected, ddouble.BesselI(order, x, scale: true));
+        }
+
+        [TestMethod]
+        [DataRow(-18.25d, double.PositiveInfinity, double.NegativeInfinity)]
+        [DataRow(-19.25d, double.NegativeInfinity, double.PositiveInfinity)]
+        [DataRow(-18.75d, double.PositiveInfinity, double.PositiveInfinity)]
+        [DataRow(-19.75d, double.NegativeInfinity, double.NegativeInfinity)]
+        public void BesselNegativeFractionalOrderOverflowInRecurrenceTest(double order, double expected_j, double expected_y) {
+            ddouble x = double.ScaleB(1d, -80);
+
+            // At small x, 1/Gamma(1 + order) gives the J and I signs. DLMF 10.4.5 and 10.7.4 give the Y sign.
+            Assert.AreEqual((ddouble)expected_j, ddouble.BesselJ(order, x));
+            Assert.AreEqual((ddouble)expected_y, ddouble.BesselY(order, x));
+            Assert.AreEqual((ddouble)expected_j, ddouble.BesselI(order, x));
+            Assert.AreEqual((ddouble)expected_j, ddouble.BesselI(order, x, scale: true));
+        }
+
+        [TestMethod]
+        public void BesselJINegativeFractionalOrderBelowOverflowTest() {
+            const double order = -18.25d;
+            ddouble x = double.ScaleB(1d, -50);
+            ddouble leading = ddouble.Pow(x / 2d, order) / ddouble.Gamma(1d + order);
+
+            PrecisionAssert.AlmostEqual(leading, ddouble.BesselJ(order, x), 2e-29);
+            PrecisionAssert.AlmostEqual(leading, ddouble.BesselI(order, x), 2e-29);
+            PrecisionAssert.AlmostEqual(leading * ddouble.Exp(-x), ddouble.BesselI(order, x, scale: true), 2e-29);
+            //TODO CHECK BesselY(-18.25, 2^-50) returns -Infinity. The leading term from the reflection formula is about -2.504e294.
+        }
+
+        [TestMethod]
+        [DataRow(-480)]
+        [DataRow(-1022)]
+        public void BesselKNearZeroOrderAtTinyArgumentTest(int exponent) {
+            const double order = 0.0625d;
+            ddouble x = double.ScaleB(1d, exponent);
+            ddouble power = ddouble.Pow(x / 2d, order);
+            ddouble leading = (ddouble.Gamma(order) / power + ddouble.Gamma(-order) * power) / 2d;
+
+            // Both powers from the small-argument series contribute at order 1/16.
+            PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(order, x), 5e-30);
+            PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(-order, x, scale: true), 5e-30);
+            //TODO CHECK BesselK(1/16, 2^-1023) returns +Infinity. The first two series terms give about 1.428e20.
+        }
+
+        [TestMethod]
+        public void BesselKNonIntegerOrderNearOverflowTest() {
+            const double order = 15.5d;
+            ddouble x = double.ScaleB(1d, -60);
+            ddouble leading = ddouble.Gamma(order) * ddouble.Pow(x / 2d, -order) / 2d;
+
+            PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(order, x), 5e-30);
+            //TODO CHECK BesselK(15.5, 2^-61) returns +Infinity. Its leading term is finite at about 3.263e300.
+        }
+
+        [TestMethod]
+        public void BesselKNearIntegerOrderOverflowAtSubnormalArgumentTest() {
+            ddouble x = double.ScaleB(1d, -1023);
+
+            // Gamma(nu) * (x/2)^(-nu) / 2 exceeds the finite range at nu = 17/16.
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(1.0625d, x));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(-1.0625d, x, scale: true));
+        }
+
+        [TestMethod]
         public void BesselJTest() {
             ddouble[] x0_expecteds = {
                 ddouble.Zero,

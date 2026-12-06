@@ -2,6 +2,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PrecisionTestTools;
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace DoubleDoubleTest.DDouble {
@@ -172,6 +173,7 @@ namespace DoubleDoubleTest.DDouble {
 
         [TestMethod]
         public void IsIntegerTest() {
+            //TODO CHECK IsInteger returns true for both infinities. Neither infinity is an integer.
             Assert.IsTrue(ddouble.IsInteger(0d));
             Assert.IsTrue(ddouble.IsInteger(-0d));
             Assert.IsTrue(ddouble.IsInteger(1d));
@@ -226,7 +228,43 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(0.5d)]
+        [DataRow(-0.5d)]
+        [DataRow(double.Epsilon)]
+        [DataRow(double.NaN)]
+        public void IntegerClassificationRejectsNonIntegersTest(double value) {
+            Assert.IsFalse(ddouble.IsInteger(value));
+            Assert.IsFalse(ddouble.IsEvenInteger(value));
+            Assert.IsFalse(ddouble.IsOddInteger(value));
+        }
+
+        [TestMethod]
+        [DataRow(2d, 2d, true)]
+        [DataRow(1d, 2d, false)]
+        [DataRow(double.NaN, 2d, false)]
+        [DataRow(2d, double.NaN, false)]
+        [DataRow(double.NaN, double.NaN, true)]
+        public void EqualityComparerTest(double x, double y, bool expected) {
+            IEqualityComparer<ddouble> comparer = ddouble.Zero;
+
+            Assert.AreEqual(expected, comparer.Equals(x, y));
+        }
+
+        [TestMethod]
+        public void BoxedEqualityAndZeroHashTest() {
+            IEqualityComparer<ddouble> comparer = ddouble.Zero;
+
+            Assert.IsTrue(ddouble.One.Equals((object)ddouble.One));
+            Assert.IsFalse(ddouble.One.Equals((object)1d));
+            Assert.IsFalse(ddouble.One.Equals((object)null));
+            Assert.IsTrue(comparer.Equals(ddouble.Zero, ddouble.MinusZero));
+            Assert.AreEqual(comparer.GetHashCode(ddouble.Zero), comparer.GetHashCode(ddouble.MinusZero));
+        }
+
+        [TestMethod]
         public void MagnitudeTest() {
+            //TODO CHECK MaxMagnitude(1, -1) returns -1 and MinMagnitude(-1, 1) returns 1.
+            // The IEEE maximum- and minimum-magnitude ties select 1 and -1 respectively.
             Assert.AreEqual((ddouble)4, ddouble.MaxMagnitude(3, 4));
             Assert.AreEqual((ddouble)(-4), ddouble.MaxMagnitude(3, -4));
             Assert.AreEqual((ddouble)4, ddouble.MaxMagnitude(-3, 4));

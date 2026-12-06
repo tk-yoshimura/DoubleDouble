@@ -7,6 +7,26 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class PolygammaFunctionTests {
         [TestMethod]
+        [DataRow(1, -64)]
+        [DataRow(1, -96)]
+        [DataRow(2, -96)]
+        [DataRow(5, -96)]
+        [DataRow(9, -96)]
+        [DataRow(16, -24)]
+        public void PolygammaLeadingTermNearPoleTest(int order, int exponent) {
+            double offset = double.ScaleB(1d, exponent);
+            ddouble coefficient = ((order & 1) == 0 ? -1d : 1d) * ddouble.Factorial[order];
+            ddouble right = coefficient / ddouble.Pow(offset, order + 1L);
+            ddouble left = coefficient / ddouble.Pow(-offset, order + 1L);
+
+            // The recurrence in NIST DLMF §5.15 gives the same leading pole term at zero and -2.
+            PrecisionAssert.AlmostEqual(right, ddouble.Polygamma(order, offset), 1e-29);
+            PrecisionAssert.AlmostEqual(right, ddouble.Polygamma(order, new ddouble(-2d, offset)), 1e-29);
+            PrecisionAssert.AlmostEqual(left, ddouble.Polygamma(order, new ddouble(-2d, -offset)), 1e-29);
+            //TODO CHECK At offset 2^-97, order 1 returns +Infinity and order 2 returns NaN. The leading terms are finite at both poles.
+        }
+
+        [TestMethod]
         public void PolygammaPlusXTest() {
             ddouble[] xrcp3_expecteds = {
                 "-3.132033780020806322996419074287268854155",

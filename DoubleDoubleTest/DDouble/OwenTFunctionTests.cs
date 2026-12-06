@@ -17,6 +17,20 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(-60)]
+        [DataRow(-70)]
+        public void OwenTWithSmallPositiveResultTest(int exponent) {
+            const double h = 36d;
+            double a = double.ScaleB(1d, exponent);
+            // For these values of a, the integrand is constant to the asserted precision.
+            ddouble expected = a * ddouble.Exp(-h * h / 2d) / (2d * ddouble.Pi);
+            ddouble actual = ddouble.OwenT(h, a);
+
+            Assert.IsTrue(actual > 0d);
+            PrecisionAssert.AlmostEqual(expected, actual, 2e-18);
+        }
+
+        [TestMethod]
         public void OwenTScanHTest() {
             ddouble[] anz_expecteds = {
                 "8.6278067531019874601306035671028391950202e-21",

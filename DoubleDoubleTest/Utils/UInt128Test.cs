@@ -147,6 +147,7 @@ namespace DoubleDoubleTest.Utils {
 
             Assert.AreEqual("0", v0.ToString("D"));
             Assert.AreEqual("00", v0.ToString("D2"));
+            Assert.AreEqual("0", v0.ToString("X"));
             Assert.AreEqual("1", v1.ToString("D"));
             Assert.AreEqual("0001", v1.ToString("D4"));
             Assert.AreEqual("100", v3.ToString("d"));
@@ -172,6 +173,15 @@ namespace DoubleDoubleTest.Utils {
             Assert.AreEqual("0033b2e3c9fd0803ce8000000", $"{v5:x25}");
             Assert.AreEqual("00033B2E3C9FD0803CE8000000", $"{v5:X26}");
             Assert.AreEqual("33b2e3c9fd0803ce8000000", $"{v5:x22}");
+        }
+
+        [TestMethod]
+        [DataRow("Xfoo")]
+        [DataRow("F2")]
+        public void InvalidFormatTest(string format) {
+            UInt128 value = 1u;
+
+            Assert.ThrowsExactly<FormatException>(() => value.ToString(format));
         }
 
         [TestMethod]
@@ -252,6 +262,46 @@ namespace DoubleDoubleTest.Utils {
                 Assert.AreEqual(boundary <= maxvalue, UInt128.TryParse(boundary.ToString(), out UInt128 actual));
                 Assert.AreEqual(boundary <= maxvalue ? boundary : BigInteger.Zero, (BigInteger)actual);
             }
+        }
+
+        [TestMethod]
+        public void DecimalParsingBoundaryTest() {
+            Assert.AreEqual((UInt128)42u, UInt128.Parse("42\n"));
+
+            string too_large = "4" + new string('0', 38);
+            Assert.IsFalse(UInt128.TryParse(too_large, out UInt128 result));
+            Assert.AreEqual(UInt128.Zero, result);
+            Assert.ThrowsExactly<OverflowException>(() => UInt128.Parse(too_large));
+        }
+
+        [TestMethod]
+        [DataRow("\u0661")]
+        [DataRow("00\u0661\n")]
+        [DataRow("123\n456")]
+        [DataRow("1\r\n")]
+        [DataRow("1\0")]
+        public void DecimalParsingRejectsMalformedDigitsTest(string text) {
+            Assert.IsFalse(UInt128.TryParse(text, out UInt128 result));
+            Assert.AreEqual(UInt128.Zero, result);
+            Assert.ThrowsExactly<FormatException>(() => UInt128.Parse(text));
+        }
+
+        [TestMethod]
+        [DataRow("000\n")]
+        [DataRow("0000000000000000000000000000000000000000\n")]
+        public void DecimalParsingAcceptsZeroBeforeFinalNewlineTest(string text) {
+            Assert.IsTrue(UInt128.TryParse(text, out UInt128 result));
+            Assert.AreEqual(UInt128.Zero, result);
+            Assert.AreEqual(UInt128.Zero, UInt128.Parse(text));
+        }
+
+        [TestMethod]
+        public void ObjectEqualityTest() {
+            UInt128 once = 1u;
+
+            Assert.IsTrue(once.Equals((object)(UInt128)1u));
+            Assert.IsFalse(once.Equals((object)1u));
+            Assert.IsFalse(once.Equals((object)null));
         }
 
         [TestMethod]
@@ -365,6 +415,17 @@ namespace DoubleDoubleTest.Utils {
 
                 UInt128 c = b << -1;
             });
+        }
+
+        [TestMethod]
+        [DataRow(-1, 6u, 1u)]
+        [DataRow(0, 3u, 3u)]
+        [DataRow(1, 1u, 6u)]
+        public void SignedShiftCountTest(int count, uint right, uint left) {
+            UInt128 value = 3u;
+
+            Assert.AreEqual((UInt128)right, UInt128.RightShift(value, count));
+            Assert.AreEqual((UInt128)left, UInt128.LeftShift(value, count));
         }
 
         [TestMethod]
@@ -549,6 +610,25 @@ namespace DoubleDoubleTest.Utils {
                     }
                 }
             }
+        }
+
+        [TestMethod]
+        public void ScalarDivisionByZeroTest() {
+            UInt128 value = UInt128.MaxValue;
+
+            Assert.ThrowsExactly<DivideByZeroException>(() => _ = value / 0u);
+            Assert.ThrowsExactly<DivideByZeroException>(() => _ = value / 0UL);
+        }
+
+        [TestMethod]
+        [DataRow(12u, 4u, 3u)]
+        [DataRow(13u, 4u, 3u)]
+        [DataRow(14u, 4u, 4u)]
+        [DataRow(15u, 4u, 4u)]
+        [DataRow(11u, 3u, 4u)]
+        public void RoundDivTest(uint dividend, uint divisor, uint expected) {
+            Assert.AreEqual((UInt128)expected, UInt128.RoundDiv(dividend, divisor));
+            //TODO CHECK RoundDiv(10, 3) returns 4 instead of 3, and RoundDiv(2, 1) returns 3 instead of 2.
         }
 
         [TestMethod]

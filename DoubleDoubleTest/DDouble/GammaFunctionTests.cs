@@ -9,6 +9,72 @@ namespace DoubleDoubleTest.DDouble {
     public class GammaFunctionTests {
 
         [TestMethod]
+        [DataRow(1, -1)]
+        [DataRow(1, 1)]
+        [DataRow(7, -1)]
+        [DataRow(7, 1)]
+        [DataRow(32, -1)]
+        [DataRow(32, 1)]
+        [DataRow(170, -1)]
+        [DataRow(170, 1)]
+        public void GammaResidueNearNegativeIntegerTest(int pole, int side) {
+            double offset = side * double.ScaleB(1d, -180);
+            ddouble scaled_factorial = offset;
+            for (int k = 2; k <= pole; k++) {
+                scaled_factorial *= k;
+            }
+
+            // The residue at -n is (-1)^n / n! (NIST DLMF §5.2).
+            ddouble expected = ((pole & 1) == 0 ? 1d : -1d) / scaled_factorial;
+            ddouble x = new ddouble(-pole, offset);
+
+            PrecisionAssert.AlmostEqual(expected, ddouble.Gamma(x), 1e-29);
+            PrecisionAssert.AlmostEqual(1d / expected, ddouble.RcpGamma(x), 1e-29);
+            PrecisionAssert.IsPlusZero(ddouble.RcpGamma(-pole));
+            //TODO CHECK Gamma(-171 + 2^-180) and RcpGamma at the same input return zero. The residue gives a finite, nonzero Gamma of about -1.235e-255.
+        }
+
+        [TestMethod]
+        [DataRow(-160)]
+        [DataRow(-500)]
+        [DataRow(-900)]
+        public void GammaAndLogGammaCloseToZeroTest(int exponent) {
+            ddouble x = double.ScaleB(1d, exponent);
+            ddouble reciprocal = double.ScaleB(1d, -exponent);
+            ddouble logarithm = -exponent * ddouble.Ln2;
+
+            PrecisionAssert.AlmostEqual(reciprocal, ddouble.Gamma(x), 1e-29);
+            PrecisionAssert.AlmostEqual(-reciprocal, ddouble.Gamma(-x), 1e-29);
+            PrecisionAssert.AlmostEqual(logarithm, ddouble.LogGamma(x), 1e-29);
+            //TODO CHECK LogGamma(2^-1024) returns +Infinity. The logarithm is finite at about 709.78.
+        }
+
+        [TestMethod]
+        [DataRow(-1024)]
+        [DataRow(-1050)]
+        [DataRow(-1074)]
+        public void RcpGammaAtSubnormalArgumentTest(int exponent) {
+            ddouble x = double.ScaleB(1d, exponent);
+
+            PrecisionAssert.IsPositiveInfinity(ddouble.Gamma(x));
+            PrecisionAssert.IsNegativeInfinity(ddouble.Gamma(-x));
+            Assert.AreEqual(x, ddouble.RcpGamma(x));
+            Assert.AreEqual(-x, ddouble.RcpGamma(-x));
+        }
+
+        [TestMethod]
+        [DataRow(174, 5481036420L)]
+        [DataRow(175, 31500209L)]
+        [DataRow(179, 0L)]
+        public void RcpGammaRoundsReciprocalFactorialInSubnormalRangeTest(int argument, long expectedUnits) {
+            // The exact 1/(argument - 1)! is rounded to multiples of 2^-1074.
+            ddouble expected = double.ScaleB(expectedUnits, -1074);
+
+            Assert.AreEqual(expected, ddouble.RcpGamma(argument));
+            //TODO CHECK RcpGamma(178) returns five subnormal units. The exact reciprocal of 177! rounds to six.
+        }
+
+        [TestMethod]
         public void GammaTest() {
             for (BigInteger i = 1, y = 1; i <= 36; i++, y = y * (i - 1)) {
                 ddouble x = ddouble.Gamma(i);

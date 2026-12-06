@@ -93,6 +93,23 @@ namespace DoubleDoubleTest.QDouble {
             Assert.IsTrue(qdouble.Abs((qdouble.RootN(x, 5) - 1d) / ((qdouble)offset / 5d) - 1d) < 1e-45);
         }
 
+        [TestMethod]
+        public void HypotWithZeroTest() {
+            qdouble negative = new qdouble(-3d, -double.ScaleB(1d, -160));
+            qdouble magnitude = new qdouble(3d, double.ScaleB(1d, -160));
+
+            Assert.AreEqual(magnitude, qdouble.Hypot(qdouble.Zero, negative));
+            Assert.AreEqual(magnitude, qdouble.Hypot(negative, qdouble.MinusZero));
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.Hypot(qdouble.MinusZero, qdouble.MinusZero)));
+        }
+
+        [TestMethod]
+        public void HypotWithNonFiniteInputsTest() {
+            Assert.IsTrue(qdouble.IsNaN(qdouble.Hypot(qdouble.NaN, 3d)));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.Hypot(3d, qdouble.NaN)));
+            Assert.IsTrue(qdouble.IsPositiveInfinity(qdouble.Hypot(qdouble.NaN, qdouble.NegativeInfinity)));
+        }
+
         // Reference values were rounded independently from integer roots of scaled rationals.
         [TestMethod]
         public void SqrtRepresentativeValuesTest() {

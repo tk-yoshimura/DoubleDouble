@@ -78,6 +78,7 @@ namespace DoubleDoubleTest.DDouble {
 
         [TestMethod]
         public void RootOddNTest() {
+            //TODO CHECK RootN(2^257, -257) returns 2. The expected reciprocal root is 0.5.
             for (int n = 1; n <= 63; n += 2) {
                 for (decimal d = -10m; d <= +10m; d += 0.01m) {
                     ddouble v = (ddouble)d;
@@ -177,6 +178,14 @@ namespace DoubleDoubleTest.DDouble {
                     Assert.IsTrue(ddouble.IsRegulared(u));
                 }
             }
+        }
+
+        [TestMethod]
+        [DataRow(double.NegativeInfinity, double.NaN, 1d)]
+        [DataRow(double.NaN, double.PositiveInfinity, 1d)]
+        [DataRow(double.NaN, 1d, double.NegativeInfinity)]
+        public void ThreeArgumentHypotInfinityTest(double x, double y, double z) {
+            PrecisionAssert.IsPositiveInfinity(ddouble.Hypot(x, y, z));
         }
 
         [TestMethod]

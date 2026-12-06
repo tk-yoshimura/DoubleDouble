@@ -698,7 +698,8 @@ namespace DoubleDoubleTest.DDouble {
         [TestMethod]
         public void PolylogLimitTest() {
             for (int n = 0; n <= 8; n++) {
-                for (ddouble r = 0.5; r >= double.ScaleB(1, 102); r /= 2) {
+                ddouble upper_limit = n >= 2 ? ddouble.RiemannZeta(n) : ddouble.PositiveInfinity;
+                for (ddouble r = 0.5; r >= double.ScaleB(1, -102); r /= 2) {
                     ddouble x = 1 - r;
 
                     ddouble yn = ddouble.Polylog(n, x - r / 2);
@@ -707,7 +708,7 @@ namespace DoubleDoubleTest.DDouble {
 
                     Console.WriteLine($"n={n} x={x}\n{yz}");
 
-                    Assert.IsTrue(yn <= yz && yz <= yp && yp <= ddouble.RiemannZeta(n), $"nearone\n{yn},\n{yz},\n{yp}");
+                    Assert.IsTrue(yn <= yz && yz <= yp && yp <= upper_limit, $"nearone\n{yn},\n{yz},\n{yp}");
                 }
 
                 for (ddouble x = -2; x > ddouble.NegativeInfinity; x *= 2) {
@@ -720,6 +721,31 @@ namespace DoubleDoubleTest.DDouble {
                     Assert.IsTrue(yn <= yz && yz <= yp, $"mlimit\n{yn},\n{yz},\n{yp}");
                 }
             }
+        }
+
+        [TestMethod]
+        [DataRow(-4, 1d)]
+        [DataRow(-3, -1d)]
+        [DataRow(-2, 1d)]
+        [DataRow(-1, -1d)]
+        public void PolylogNegativeOrdersWithLargeNegativeInputTest(int order, double sign) {
+            // For these orders the leading terms at -Infinity alternate between -1/x and 1/x.
+            double x = -double.ScaleB(1d, 200);
+            ddouble expected = double.ScaleB(sign, -200);
+
+            PrecisionAssert.AlmostEqual(expected, ddouble.Polylog(order, x), 1e-30);
+            //TODO CHECK At x = -2^512, orders -4 through -1 return zero. The expected magnitudes are 2^-512.
+        }
+
+        [TestMethod]
+        [DataRow(-4, 0d)]
+        [DataRow(-3, 0d)]
+        [DataRow(-2, 0d)]
+        [DataRow(-1, 0d)]
+        [DataRow(0, -1d)]
+        [DataRow(1, double.NegativeInfinity)]
+        public void PolylogLowOrdersAtNegativeInfinityTest(int order, double expected) {
+            PrecisionAssert.AreEqual(expected, ddouble.Polylog(order, ddouble.NegativeInfinity));
         }
 
         [TestMethod]

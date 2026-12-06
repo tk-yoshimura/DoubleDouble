@@ -7,6 +7,22 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class FresnelFunctionTests {
         [TestMethod]
+        [DataRow(64)]
+        [DataRow(320)]
+        public void FresnelAuxiliaryFunctionsWithLargeInputTest(int exponent) {
+            ddouble x = double.ScaleB(1d, exponent);
+            // NIST DLMF 7.12.2–3. The remaining terms are below the asserted precision.
+            ddouble expected_f = ddouble.Ldexp(1d / ddouble.Pi, -exponent);
+            ddouble expected_g = ddouble.Ldexp(1d / ddouble.Square(ddouble.Pi), -3 * exponent);
+
+            PrecisionAssert.AlmostEqual(expected_f, ddouble.FresnelF(x), 2e-29);
+            PrecisionAssert.AlmostEqual(expected_g, ddouble.FresnelG(x), 2e-29);
+            //TODO CHECK FresnelF(double.MaxValue) returns zero. The leading term is about 1.77e-309.
+            //TODO CHECK FresnelG(2^345) returns zero. The leading term is about 2.75e-313.
+            //TODO CHECK At x = -2^600, FresnelF and FresnelG return NaN. The even-integer phase gives values near 1.
+        }
+
+        [TestMethod]
         public void FresnelCTest() {
             ddouble[] expecteds = {
                 "6.2499764690704392437825626674536546182138e-2",

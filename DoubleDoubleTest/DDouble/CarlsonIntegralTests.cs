@@ -7,6 +7,43 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class CarlsonIntegralTests {
         [TestMethod]
+        [DataRow(double.NaN, 2d, 3d)]
+        [DataRow(1d, -2d, 3d)]
+        [DataRow(1d, 2d, double.NaN)]
+        public void CarlsonRejectsInvalidArgumentTest(double x, double y, double z) {
+            PrecisionAssert.IsNaN(ddouble.CarlsonRD(x, y, z));
+            PrecisionAssert.IsNaN(ddouble.CarlsonRF(x, y, z));
+            PrecisionAssert.IsNaN(ddouble.CarlsonRG(x, y, z));
+            PrecisionAssert.IsNaN(ddouble.CarlsonRJ(x, y, z, 4d));
+        }
+
+        [TestMethod]
+        [DataRow(double.PositiveInfinity, 2d, 3d)]
+        [DataRow(1d, double.PositiveInfinity, 3d)]
+        [DataRow(1d, 2d, double.PositiveInfinity)]
+        public void CarlsonInfinityWithDistinctArgumentsTest(double x, double y, double z) {
+            PrecisionAssert.IsPlusZero(ddouble.CarlsonRF(x, y, z));
+            PrecisionAssert.IsPlusZero(ddouble.CarlsonRJ(x, y, z, 4d));
+        }
+
+        [TestMethod]
+        [DataRow(double.NaN)]
+        [DataRow(-1d)]
+        public void CarlsonRejectsInvalidLastArgumentTest(double value) {
+            PrecisionAssert.IsNaN(ddouble.CarlsonRC(1d, value));
+            PrecisionAssert.IsNaN(ddouble.CarlsonRJ(1d, 2d, 3d, value));
+        }
+
+        [TestMethod]
+        [DataRow(0d, 0d, 1d)]
+        [DataRow(0d, 1d, 0d)]
+        [DataRow(1d, 0d, 0d)]
+        public void CarlsonRJWithTwoZeroArgumentsTest(double x, double y, double z) {
+            PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRJ(x, y, z, 2d));
+            //TODO CHECK CarlsonRJ(0, 2^-1020, 1, 2) returns +Infinity. The integral is finite with one zero argument.
+        }
+
+        [TestMethod]
         public void CarlsonRDTest() {
             for (ddouble z = 0; z <= 4; z += 0.25) {
                 for (ddouble y = 0; y <= 4; y += 0.25) {
@@ -332,6 +369,7 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRF(0, 0, 1), "zero_xy");
             PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRF(0, 1, 0), "zero_xz");
             PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRF(1, 0, 0), "zero_yz");
+            //TODO CHECK CarlsonRF(0, 2^-1020, 1) returns +Infinity. The integral is finite with one zero argument.
             PrecisionAssert.IsNotNaN(ddouble.CarlsonRF(ddouble.Epsilon, ddouble.Epsilon, ddouble.Epsilon), "eps");
             PrecisionAssert.IsFinite(ddouble.CarlsonRF(ddouble.MaxValue, ddouble.MaxValue, ddouble.MaxValue), "largeval");
         }

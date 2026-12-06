@@ -126,6 +126,24 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        [DataRow("--1")]
+        [DataRow("+")]
+        [DataRow("1.+2")]
+        [DataRow("1.25E-")]
+        [DataRow("1e+-2")]
+        [DataRow("1e2.0")]
+        [DataRow("1e+2\n")]
+        [DataRow("1.25\n")]
+        [DataRow("1.2e3\0")]
+        [DataRow("\u0661.25")]
+        [DataRow("1e\u0662")]
+        public void ParseRejectsMalformedNumericSyntaxTest(string text) {
+            Assert.IsFalse(qdouble.TryParse(text, out qdouble result));
+            Assert.IsTrue(qdouble.IsPlusZero(result));
+            Assert.ThrowsExactly<FormatException>(() => qdouble.Parse(text));
+        }
+
+        [TestMethod]
         public void ParseSpecialValuesTest() {
             foreach (string text in new[] { "NaN", double.NaN.ToString() }) {
                 Assert.IsTrue(double.IsNaN((double)qdouble.Parse(text)));
@@ -139,6 +157,8 @@ namespace DoubleDoubleTest.QDouble {
             foreach (string text in new[] { "-0", "-0.000e8", "-1.0e-2147483648", "-2e-324" }) {
                 Assert.AreEqual("-0", qdouble.Parse(text).ToString());
             }
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.Parse("+0.000e8")));
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.Parse("1e-325")));
             Assert.AreEqual((qdouble)double.Epsilon, qdouble.Parse("3e-324"));
         }
 
@@ -170,6 +190,27 @@ namespace DoubleDoubleTest.QDouble {
             Assert.AreEqual(double.MaxValue, (double)below);
             Assert.AreEqual(double.PositiveInfinity, (double)qdouble.Parse(ExactDecimal(midpoint, bits)));
             Assert.AreEqual(double.NegativeInfinity, (double)qdouble.Parse("-" + ExactDecimal(midpoint, bits)));
+        }
+
+        [TestMethod]
+        [DataRow(0, 0)]
+        [DataRow(1, 2)]
+        [DataRow(2, 2)]
+        [DataRow(3, 4)]
+        public void ParseRoundsAtSubnormalMidpointTest(int lowerUnits, int tiedUnits) {
+            const int bits = 1100;
+            BigInteger midpoint = (BigInteger)(2 * lowerUnits + 1) << (bits - 1075);
+
+            foreach ((int offset, int expected_units) in new[] { (-1, lowerUnits), (0, tiedUnits), (1, lowerUnits + 1) }) {
+                string text = ExactDecimal(midpoint + offset, bits);
+                double expected = expected_units * double.Epsilon;
+                qdouble positive = qdouble.Parse(text), negative = qdouble.Parse("-" + text);
+
+                Assert.AreEqual((qdouble)expected, positive, $"Offset {offset}");
+                Assert.AreEqual((qdouble)(-expected), negative, $"Offset {offset}");
+                Assert.IsTrue(qdouble.IsPositive(positive));
+                Assert.IsTrue(qdouble.IsNegative(negative));
+            }
         }
 
         private static string ExactDecimal(BigInteger mantissa, int bits) {

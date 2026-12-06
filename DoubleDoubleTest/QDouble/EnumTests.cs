@@ -1,5 +1,6 @@
 using DoubleDouble;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -46,6 +47,29 @@ namespace DoubleDoubleTest.QDouble {
                 Assert.AreEqual(-1, values.MinIndex());
                 Assert.AreEqual(-1, values.MaxIndex());
             }
+        }
+
+        [TestMethod]
+        public void ExtremaWithInfinitiesTest() {
+            qdouble[] values = [3d, qdouble.NegativeInfinity, qdouble.PositiveInfinity,
+                                qdouble.NegativeInfinity, qdouble.PositiveInfinity];
+
+            Assert.AreEqual(qdouble.NegativeInfinity, values.Min());
+            Assert.AreEqual(qdouble.PositiveInfinity, values.Max());
+            Assert.AreEqual(1, values.MinIndex());
+            Assert.AreEqual(2, values.MaxIndex());
+        }
+
+        [TestMethod]
+        public void NullSourceTest() {
+            qdouble[] source = null;
+
+            Assert.ThrowsExactly<ArgumentNullException>(() => source.Sum());
+            Assert.ThrowsExactly<ArgumentNullException>(() => source.Average());
+            Assert.ThrowsExactly<ArgumentNullException>(() => source.Min());
+            Assert.ThrowsExactly<ArgumentNullException>(() => source.Max());
+            Assert.ThrowsExactly<ArgumentNullException>(() => source.MinIndex());
+            Assert.ThrowsExactly<ArgumentNullException>(() => source.MaxIndex());
         }
     }
 }

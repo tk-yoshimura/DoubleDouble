@@ -30,6 +30,57 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void BinaryTupleValidationTest() {
+            const ulong leading_bit = 1UL << 63;
+            qdouble zero = (0, 0, 0UL, 0UL, 0UL, 0UL);
+
+            Assert.IsTrue(qdouble.IsPlusZero(zero));
+            Assert.ThrowsExactly<ArgumentException>(() => {
+                qdouble _ = (0, 1, 0UL, 0UL, 0UL, 0UL);
+            });
+            Assert.ThrowsExactly<ArgumentException>(() => {
+                qdouble _ = (0, 0, 0UL, 0UL, 0UL, 1UL);
+            });
+            Assert.ThrowsExactly<ArgumentException>(() => {
+                qdouble _ = (1, 0, leading_bit - 1, 0UL, 0UL, 0UL);
+            });
+        }
+
+        [TestMethod]
+        public void BinaryTupleExponentLimitsTest() {
+            const ulong leading_bit = 1UL << 63;
+            qdouble positive_overflow = (1, 1024, leading_bit, 0UL, 0UL, 0UL);
+            qdouble negative_overflow = (-1, 1024, leading_bit, 0UL, 0UL, 0UL);
+            qdouble positive_underflow = (1, -1076, leading_bit, 0UL, 0UL, 0UL);
+            qdouble negative_underflow = (-1, -1076, leading_bit, 0UL, 0UL, 0UL);
+            qdouble smallest_subnormal = (1, -1074, leading_bit, 0UL, 0UL, 0UL);
+
+            Assert.IsTrue(qdouble.IsPositiveInfinity(positive_overflow));
+            Assert.IsTrue(qdouble.IsNegativeInfinity(negative_overflow));
+            Assert.IsTrue(qdouble.IsPlusZero(positive_underflow));
+            Assert.IsTrue(qdouble.IsMinusZero(negative_underflow));
+            Assert.AreEqual((qdouble)double.Epsilon, smallest_subnormal);
+        }
+
+        [TestMethod]
+        public void CastNearBinary64OverflowTest() {
+            double half_gap = double.ScaleB(1d, 970);
+            ddouble correction = new ddouble(double.BitDecrement(half_gap), double.Epsilon);
+            qdouble positive = new qdouble(double.MaxValue, correction);
+            qdouble negative = new qdouble(-correction, -double.MaxValue);
+
+            Assert.IsTrue(positive > double.MaxValue);
+            Assert.IsTrue(negative < -double.MaxValue);
+            Assert.AreEqual(double.MaxValue, (double)positive);
+            Assert.AreEqual(-double.MaxValue, (double)negative);
+            Assert.AreEqual(new ddouble(double.MaxValue, double.BitDecrement(half_gap)), (ddouble)positive);
+
+            qdouble negative_midpoint = new qdouble(new ddouble(-half_gap, double.Epsilon), -double.MaxValue);
+            Assert.AreEqual(qdouble.MinValue, negative_midpoint);
+            Assert.AreEqual(-double.MaxValue, (double)negative_midpoint);
+        }
+
+        [TestMethod]
         public void ILogBScaleBTest() {
             double middle = double.ScaleB(1d, -51);
             double tail = double.ScaleB(1d, -110);
@@ -106,6 +157,33 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void AdjustScaleClampsUnrepresentableShiftTest() {
+            (int upper_shift, qdouble upper) = qdouble.AdjustScale(int.MaxValue, 0.5d);
+            var (lower_shift, lower) = qdouble.AdjustScale(int.MinValue, ((qdouble)2d, (qdouble)(-2d)));
+
+            Assert.AreEqual(int.MaxValue, upper_shift);
+            Assert.IsTrue(qdouble.IsPositiveInfinity(upper));
+            Assert.AreEqual(int.MinValue, lower_shift);
+            Assert.IsTrue(qdouble.IsPlusZero(lower.a));
+            Assert.IsTrue(qdouble.IsMinusZero(lower.b));
+        }
+
+        [TestMethod]
+        [DataRow(1d, 0d)]
+        [DataRow(3d, 2d)]
+        [DataRow(5d, 2d)]
+        public void ILogBScaleBSubnormalMidpointTest(double value, double expectedUnits) {
+            double expected = expectedUnits * double.Epsilon;
+            qdouble positive = qdouble.ScaleB(value, -1075), negative = qdouble.ScaleB(-value, -1075);
+
+            Assert.AreEqual((qdouble)expected, positive);
+            Assert.AreEqual((qdouble)(-expected), negative);
+            Assert.IsTrue(qdouble.IsPositive(positive));
+            Assert.IsTrue(qdouble.IsNegative(negative));
+            //TODO CHECK ScaleB(1 + 2^-54 + 2^-110, -1075) returns zero. The exact result rounds to double.Epsilon.
+        }
+
+        [TestMethod]
         public void AbsCopySignTest() {
             ddouble hi = new ddouble(1d, double.ScaleB(1d, -54));
             ddouble lo = double.ScaleB(1d, -110);
@@ -162,6 +240,38 @@ namespace DoubleDoubleTest.QDouble {
             Assert.IsTrue(below_overflow > double.MaxValue && below_overflow < overflow);
             Assert.IsTrue(ddouble.IsPositiveInfinity(overflow.Hi));
             Assert.AreEqual(ddouble.Zero, overflow.Lo);
+        }
+
+        [TestMethod]
+        public void ComparisonWithNullTest() {
+            qdouble missing = null;
+            Assert.IsFalse(qdouble.One == missing);
+            Assert.IsFalse(missing == 1d);
+            Assert.IsFalse(missing < 1d);
+            Assert.IsFalse(qdouble.One.Equals(missing));
+            Assert.IsGreaterThan(0, qdouble.One.CompareTo(missing));
+        }
+
+        [TestMethod]
+        public void ObjectComparisonTest() {
+            IComparable comparable = qdouble.One;
+
+            Assert.IsGreaterThan(0, comparable.CompareTo(null));
+            Assert.AreEqual(0, comparable.CompareTo(qdouble.One));
+            Assert.ThrowsExactly<ArgumentException>(() => comparable.CompareTo(1d));
+            Assert.IsTrue(qdouble.One.Equals((object)(qdouble)1d));
+            Assert.IsFalse(qdouble.One.Equals((object)1d));
+        }
+
+        [TestMethod]
+        public void NaNComparisonTest() {
+            qdouble nan = qdouble.NaN, other_nan = -double.NaN;
+
+            Assert.IsLessThan(0, nan.CompareTo(qdouble.One));
+            Assert.IsGreaterThan(0, qdouble.One.CompareTo(nan));
+            Assert.AreEqual(0, nan.CompareTo(other_nan));
+            Assert.IsFalse(nan.Equals(qdouble.One));
+            Assert.IsFalse(qdouble.One.Equals(nan));
         }
 
         [TestMethod]

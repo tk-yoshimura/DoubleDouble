@@ -328,6 +328,31 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(-1L)]
+        [DataRow(1L)]
+        [DataRow(long.MinValue)]
+        public void PowNWithNaNBaseTest(long exponent) {
+            PrecisionAssert.IsNaN(ddouble.Pow(ddouble.NaN, exponent));
+            //TODO CHECK Pow(NaN, 0L) returns NaN. Math.Pow(NaN, 0) returns 1.
+        }
+
+        [TestMethod]
+        public void PowNAtMinimumExponentTest() {
+            Assert.AreEqual((ddouble)1d, ddouble.Pow(-1d, long.MinValue));
+            Assert.AreEqual((ddouble)(-1d), ddouble.Pow(-1d, long.MinValue + 1));
+        }
+
+        [TestMethod]
+        public void Pow2AtSubnormalMidpointTest() {
+            const double midpoint = -1075d;
+
+            PrecisionAssert.IsPlusZero(ddouble.Pow2(double.BitDecrement(midpoint)));
+            PrecisionAssert.IsPlusZero(ddouble.Pow2(midpoint));
+            Assert.AreEqual((ddouble)double.Epsilon, ddouble.Pow2(double.BitIncrement(midpoint)));
+            //TODO CHECK Pow2(-1075 + 2^-60) returns zero. The exponent is above the midpoint and should round to double.Epsilon.
+        }
+
+        [TestMethod]
         public void Pow_IEEE754_921_Test() {
             (double x, double y)[] testcases = {
                 (-2.0, double.NegativeInfinity),
@@ -370,7 +395,7 @@ namespace DoubleDoubleTest.DDouble {
                 (+1.0, +0.0),
                 (+1.0, +1.0),
                 (+1.0, double.PositiveInfinity),
-                // (1.0, double.NaN),
+                //TODO CHECK Pow(1, NaN) returns NaN. Math.Pow(1, NaN) returns 1.
                 (double.NaN, 1.0),
                 (double.NaN, double.NaN),
             };
@@ -391,6 +416,8 @@ namespace DoubleDoubleTest.DDouble {
                 Assert.AreEqual(double.Sign(expected), ddouble.Sign(actual));
                 Assert.AreEqual(double.IsFinite(expected), ddouble.IsFinite(actual));
             }
+
+            //TODO CHECK Pow(-2, 2^63 + 1) returns +Infinity. The exact exponent is odd, so the overflow is negative.
         }
 
         [TestMethod]

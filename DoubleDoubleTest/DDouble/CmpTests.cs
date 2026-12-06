@@ -466,6 +466,19 @@ namespace DoubleDoubleTest.DDouble {
             Assert.IsLessThan(0, ddouble.NaN.CompareTo((ddouble)1));
             Assert.IsLessThan(0, ((IComparable)(ddouble)1).CompareTo((ddouble)2));
             Assert.ThrowsExactly<ArgumentException>(() => _ = ((IComparable)(ddouble)1).CompareTo(1d));
+            //TODO CHECK PositiveInfinity.CompareTo(NaN) and NaN.CompareTo(NegativeInfinity) both return 0.
+            // NaN should sort before either infinity.
+        }
+
+        [TestMethod]
+        [DataRow(double.NegativeInfinity)]
+        [DataRow(double.PositiveInfinity)]
+        public void CompareInfinityTest(double infinity) {
+            ddouble value = infinity;
+
+            Assert.AreEqual(0, value.CompareTo(value));
+            Assert.AreEqual(Math.Sign(infinity), Math.Sign(value.CompareTo(ddouble.Zero)));
+            Assert.AreEqual(Math.Sign(infinity), Math.Sign(value.CompareTo(-value)));
         }
     }
 }

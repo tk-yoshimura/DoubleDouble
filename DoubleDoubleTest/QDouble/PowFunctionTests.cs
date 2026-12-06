@@ -99,6 +99,14 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void IntegerPowerOverflowAndUnderflowSignsTest() {
+            Assert.IsTrue(qdouble.IsPositiveInfinity(qdouble.Pow(-4d, 514L)));
+            Assert.IsTrue(qdouble.IsNegativeInfinity(qdouble.Pow(-4d, 513L)));
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.Pow(-4d, -538L)));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.Pow(-4d, -539L)));
+        }
+
+        [TestMethod]
         public void PowSpecialValuesTest() {
             foreach (Func<qdouble, qdouble> power in new Func<qdouble, qdouble>[] { qdouble.Pow2, qdouble.Pow10, qdouble.Exp }) {
                 Assert.AreEqual((qdouble)1d, power(0d));
@@ -346,6 +354,18 @@ namespace DoubleDoubleTest.QDouble {
 
             Assert.AreEqual(qdouble.Pow2m1(0.125d), qdouble.Exp2M1(0.125d));
             Assert.AreEqual(qdouble.Expm1(0.125d), qdouble.ExpM1(0.125d));
+        }
+
+        [TestMethod]
+        public void Exp10M1Test() {
+            qdouble ln10 = "2.30258509299404568401799145468436420760110148862877297603332790096757261";
+            double tiny = double.ScaleB(1d, -220);
+
+            // The quadratic term is smaller than quad-double relative precision at this input.
+            AssertRelative(qdouble.Exp10M1(tiny), tiny * ln10);
+            AssertRelative(qdouble.Exp10M1(-tiny), -tiny * ln10);
+            Assert.AreEqual((qdouble)9d, qdouble.Exp10M1(1d));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.Exp10M1(qdouble.MinusZero)));
         }
 
         [TestMethod]

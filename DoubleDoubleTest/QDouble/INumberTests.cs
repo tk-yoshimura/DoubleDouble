@@ -38,11 +38,16 @@ namespace DoubleDoubleTest.QDouble {
             Assert.IsFalse(qdouble.IsEvenInteger(odd));
             Assert.IsTrue(qdouble.IsEvenInteger(qdouble.MinusZero));
             Assert.IsFalse(qdouble.IsInteger(qdouble.PositiveInfinity));
+            Assert.IsFalse(qdouble.IsEvenInteger(qdouble.NaN));
+            Assert.IsFalse(qdouble.IsOddInteger(qdouble.NegativeInfinity));
 
             Assert.IsTrue(qdouble.IsNormal(qdouble.Epsilon));
+            Assert.IsFalse(qdouble.IsNormal(qdouble.PositiveInfinity));
             Assert.IsTrue(qdouble.IsSubnormal(qdouble.Epsilon - double.Epsilon));
             Assert.IsTrue(qdouble.IsSubnormal(double.Epsilon));
             Assert.IsFalse(qdouble.IsSubnormal(qdouble.Zero));
+            Assert.IsFalse(qdouble.IsSubnormal(qdouble.Epsilon));
+            Assert.IsFalse(qdouble.IsSubnormal(qdouble.NaN));
             Assert.IsTrue(qdouble.IsNegative(qdouble.MinusZero));
             Assert.IsTrue(qdouble.IsPositive(qdouble.Zero));
             Assert.IsTrue(qdouble.IsRealNumber(qdouble.PositiveInfinity));
@@ -58,19 +63,41 @@ namespace DoubleDoubleTest.QDouble {
         public void MinMaxAndEqualityTest() {
             Assert.AreEqual((qdouble)4d, qdouble.Clamp(5d, 2d, 4d));
             Assert.ThrowsExactly<ArgumentException>(() => qdouble.Clamp(2d, 4d, 1d));
-            Assert.AreEqual((qdouble)(-4d), qdouble.MaxMagnitude(2d, -4d));
-            Assert.AreEqual((qdouble)2d, qdouble.MinMagnitude(2d, -4d));
-            Assert.IsTrue(qdouble.IsNaN(qdouble.MaxMagnitude(qdouble.NaN, 1d)));
-            Assert.AreEqual(qdouble.One, qdouble.MaxMagnitudeNumber(qdouble.NaN, 1d));
-            Assert.AreEqual(qdouble.One, qdouble.MinMagnitudeNumber(1d, qdouble.NaN));
-            Assert.AreEqual(qdouble.One, qdouble.MinNumber(1d, qdouble.NaN));
-            Assert.AreEqual(qdouble.One, qdouble.MaxNumber(qdouble.NaN, 1d));
 
             IEqualityComparer<qdouble> comparer = qdouble.Zero;
             Assert.IsTrue(comparer.Equals(null, null));
             Assert.IsFalse(comparer.Equals(null, qdouble.One));
             Assert.IsTrue(comparer.Equals(qdouble.NaN, (qdouble)double.NaN));
             Assert.AreEqual(comparer.GetHashCode(qdouble.Zero), comparer.GetHashCode(qdouble.MinusZero));
+        }
+
+        [TestMethod]
+        [DataRow(2d, -4d)]
+        [DataRow(-4d, 2d)]
+        public void MagnitudeSelectionTest(double x, double y) {
+            Assert.AreEqual((qdouble)(-4d), qdouble.MaxMagnitude(x, y));
+            Assert.AreEqual((qdouble)2d, qdouble.MinMagnitude(x, y));
+            Assert.AreEqual((qdouble)(-4d), qdouble.MaxMagnitudeNumber(x, y));
+            Assert.AreEqual((qdouble)2d, qdouble.MinMagnitudeNumber(x, y));
+        }
+
+        [TestMethod]
+        [DataRow(double.NaN, 2d)]
+        [DataRow(2d, double.NaN)]
+        public void MagnitudeSelectionWithNaNTest(double x, double y) {
+            Assert.IsTrue(qdouble.IsNaN(qdouble.MaxMagnitude(x, y)));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.MinMagnitude(x, y)));
+            Assert.AreEqual((qdouble)2d, qdouble.MaxMagnitudeNumber(x, y));
+            Assert.AreEqual((qdouble)2d, qdouble.MinMagnitudeNumber(x, y));
+        }
+
+        [TestMethod]
+        [DataRow(2d, -4d, 2d, -4d)]
+        [DataRow(double.NaN, 2d, 2d, 2d)]
+        [DataRow(2d, double.NaN, 2d, 2d)]
+        public void NumberSelectionTest(double x, double y, double max, double min) {
+            Assert.AreEqual((qdouble)max, qdouble.MaxNumber(x, y));
+            Assert.AreEqual((qdouble)min, qdouble.MinNumber(x, y));
         }
 
         [TestMethod]
@@ -86,6 +113,9 @@ namespace DoubleDoubleTest.QDouble {
             Assert.AreEqual("1.25E0", buffer[..written].ToString());
             Assert.IsFalse(value.TryFormat(buffer[..2], out written, "E2", provider));
             Assert.AreEqual(0, written);
+
+            Assert.IsTrue(value.TryFormat(buffer[..4], out written, default, provider));
+            Assert.AreEqual("1.25", buffer[..written].ToString());
 
             Span<byte> utf8 = stackalloc byte[8];
             Assert.IsTrue(((IUtf8SpanFormattable)value).TryFormat(utf8, out written, "E2", provider));
@@ -121,6 +151,23 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void PrimitiveConversionsTest() {
+            AssertCheckedRoundTrip(sbyte.MinValue, -128d);
+            AssertCheckedRoundTrip(byte.MaxValue, 255d);
+            AssertCheckedRoundTrip(short.MinValue, -32_768d);
+            AssertCheckedRoundTrip(ushort.MaxValue, 65_535d);
+            AssertCheckedRoundTrip(int.MinValue, -2_147_483_648d);
+            AssertCheckedRoundTrip(uint.MaxValue, 4_294_967_295d);
+            AssertCheckedRoundTrip(long.MaxValue, qdouble.Parse("9223372036854775807"));
+            AssertCheckedRoundTrip((nint)(-123), -123d);
+            AssertCheckedRoundTrip((nuint)123, 123d);
+            AssertCheckedRoundTrip((Half)(-0.5f), -0.5d);
+            AssertCheckedRoundTrip(-1.25f, -1.25d);
+            AssertCheckedRoundTrip(-1.25d, -1.25d);
+            AssertCheckedRoundTrip(-1.25m, -1.25d);
+        }
+
+        [TestMethod]
         public void BinaryConversionRoundingTest() {
             double float_midpoint = 1d + double.ScaleB(1d, -24);
             double half_midpoint = 1d + double.ScaleB(1d, -11);
@@ -130,6 +177,72 @@ namespace DoubleDoubleTest.QDouble {
             Assert.AreEqual(float.BitIncrement(1f), CreateChecked<float, qdouble>(new qdouble(float_midpoint, offset)));
             Assert.AreEqual((Half)1f, CreateChecked<Half, qdouble>(new qdouble(half_midpoint, -offset)));
             Assert.AreEqual(Half.BitIncrement((Half)1f), CreateChecked<Half, qdouble>(new qdouble(half_midpoint, offset)));
+        }
+
+        [TestMethod]
+        [DataRow(0, 0)]
+        [DataRow(1, 2)]
+        [DataRow(2, 2)]
+        [DataRow(-1, 0)]
+        public void DecimalConversionAtMidpointTest(int wholeOffset, int roundedOffset) {
+            const decimal basis = 10_000_000_000_000_000_000_000_000_000m;
+            qdouble midpoint = CreateChecked<qdouble, decimal>(basis + wholeOffset) + 0.5d;
+
+            Assert.AreEqual(basis + roundedOffset, CreateChecked<decimal, qdouble>(midpoint));
+            Assert.AreEqual(-(basis + roundedOffset), CreateChecked<decimal, qdouble>(-midpoint));
+        }
+
+        [TestMethod]
+        public void UnsupportedConversionsTest() {
+            Assert.IsFalse(qdouble.TryConvertFromChecked(Complex.ImaginaryOne, out qdouble from_complex));
+            Assert.AreEqual(qdouble.Zero, from_complex);
+
+            Assert.IsFalse(qdouble.TryConvertToChecked(qdouble.One, out Complex to_complex));
+            Assert.AreEqual(Complex.Zero, to_complex);
+        }
+
+        [TestMethod]
+        public void IdentityConversionsTest() {
+            qdouble value = new qdouble(1d, double.ScaleB(1d, -160));
+
+            Assert.IsTrue(qdouble.TryConvertFromChecked(value, out qdouble converted_from));
+            Assert.AreEqual(value, converted_from);
+            Assert.IsTrue(qdouble.TryConvertToChecked(value, out qdouble converted_to));
+            Assert.AreEqual(value, converted_to);
+        }
+
+        [TestMethod]
+        public void BigIntegerOverflowAt1024BitsTest() {
+            BigInteger magnitude = (BigInteger.One << 1024) - 1;
+
+            Assert.ThrowsExactly<OverflowException>(() => CreateChecked<qdouble, BigInteger>(magnitude));
+            Assert.ThrowsExactly<OverflowException>(() => CreateChecked<qdouble, BigInteger>(-magnitude));
+            Assert.AreEqual(qdouble.MaxValue, CreateSaturating<qdouble, BigInteger>(magnitude));
+            Assert.AreEqual(qdouble.MinValue, CreateSaturating<qdouble, BigInteger>(-magnitude));
+        }
+
+        [TestMethod]
+        public void NonFiniteConversionsTest() {
+            Assert.ThrowsExactly<InvalidCastException>(() => CreateChecked<int, qdouble>(qdouble.NaN));
+            Assert.ThrowsExactly<InvalidCastException>(() => CreateChecked<decimal, qdouble>(qdouble.NaN));
+            Assert.ThrowsExactly<OverflowException>(() => CreateChecked<int, qdouble>(qdouble.PositiveInfinity));
+            Assert.ThrowsExactly<OverflowException>(() => CreateSaturating<BigInteger, qdouble>(qdouble.NegativeInfinity));
+            Assert.ThrowsExactly<OverflowException>(() => CreateChecked<decimal, qdouble>(qdouble.PositiveInfinity));
+
+            Assert.AreEqual(decimal.MaxValue, CreateSaturating<decimal, qdouble>(qdouble.PositiveInfinity));
+            Assert.AreEqual(decimal.MinValue, CreateSaturating<decimal, qdouble>(qdouble.NegativeInfinity));
+            Assert.IsTrue(float.IsPositiveInfinity(CreateChecked<float, qdouble>(qdouble.PositiveInfinity)));
+            Assert.IsTrue(Half.IsNaN(CreateChecked<Half, qdouble>(qdouble.NaN)));
+        }
+
+        [TestMethod]
+        public void BinaryConversionSubnormalTest() {
+            double half_min = (double)Half.Epsilon;
+
+            Assert.AreEqual((Half)0, CreateChecked<Half, qdouble>(half_min / 2d));
+            Assert.AreEqual(Half.Epsilon, CreateChecked<Half, qdouble>(half_min * 0.75d));
+            Assert.AreEqual(-Half.Epsilon, CreateChecked<Half, qdouble>(-half_min));
+            Assert.IsTrue(Half.IsNegative(CreateChecked<Half, qdouble>(qdouble.MinusZero)));
         }
 
         [TestMethod]
@@ -166,6 +279,11 @@ namespace DoubleDoubleTest.QDouble {
 
         private static TTo CreateChecked<TTo, TFrom>(TFrom value) where TTo : INumberBase<TTo> where TFrom : INumberBase<TFrom> =>
             TTo.CreateChecked(value);
+
+        private static void AssertCheckedRoundTrip<T>(T source, qdouble expected) where T : INumberBase<T> {
+            Assert.AreEqual(expected, CreateChecked<qdouble, T>(source), typeof(T).Name);
+            Assert.AreEqual(source, CreateChecked<T, qdouble>(expected), typeof(T).Name);
+        }
 
         private static TTo CreateSaturating<TTo, TFrom>(TFrom value) where TTo : INumberBase<TTo> where TFrom : INumberBase<TFrom> =>
             TTo.CreateSaturating(value);

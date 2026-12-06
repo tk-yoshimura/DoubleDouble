@@ -6,6 +6,35 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class BarnesGFunctionTests {
         [TestMethod]
+        [DataRow(-160)]
+        [DataRow(-500)]
+        [DataRow(-1074)]
+        public void BarnesGLinearTermAtTinyArgumentTest(int exponent) {
+            ddouble x = double.ScaleB(1d, exponent);
+
+            // G(x+1) = Gamma(x) G(x) and G(1) = 1, so G(x) is asymptotic to x.
+            PrecisionAssert.AlmostEqual(1d, ddouble.Ldexp(ddouble.BarnesG(x), -exponent), 1e-29);
+            PrecisionAssert.AlmostEqual(-1d, ddouble.Ldexp(ddouble.BarnesG(-x), -exponent), 1e-29);
+            //TODO CHECK LogBarnesG(2^-1074) returns -Infinity. G is nonzero there, and its logarithm is about -744.44.
+        }
+
+        [TestMethod]
+        [DataRow(11)]
+        [DataRow(12)]
+        [DataRow(28)]
+        [DataRow(29)]
+        [DataRow(48)]
+        public void LogBarnesGFromIntegerProductTest(int argument) {
+            ddouble log_factorial = 0d, expected = 0d;
+            for (int k = 2; k <= argument - 2; k++) {
+                log_factorial += ddouble.Log(k);
+                expected += log_factorial;
+            }
+
+            PrecisionAssert.AlmostEqual(expected, ddouble.LogBarnesG(argument), 1e-29);
+        }
+
+        [TestMethod]
         public void BarnesGTest() {
             ddouble[] expecteds = {
                 "0",

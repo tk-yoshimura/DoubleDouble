@@ -518,6 +518,22 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(1d)]
+        [DataRow(-1d)]
+        public void MultiplyWithCompensationAtOverflowBoundaryTest(double sign) {
+            double head = double.ScaleB(1d, 1023), tail = double.ScaleB(1d, 970);
+            ddouble factor = double.BitDecrement(2d);
+
+            (ddouble finite, ddouble finite_error) = MultiplyWithCompensation(sign * head, factor);
+            Assert.AreEqual((ddouble)(sign * double.MaxValue), finite);
+            Assert.AreEqual(ddouble.Zero, finite_error);
+
+            (ddouble overflow, ddouble overflow_error) = MultiplyWithCompensation(new ddouble(sign * head, sign * tail), factor);
+            Assert.AreEqual((ddouble)(sign * double.PositiveInfinity), overflow);
+            Assert.AreEqual(ddouble.Zero, overflow_error);
+        }
+
+        [TestMethod]
         public void FusedMultiplyAddTest() {
             Assert.AreEqual((ddouble)10d, ddouble.FusedMultiplyAdd(2d, 3d, 4d));
 

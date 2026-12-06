@@ -23,6 +23,7 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.IsNaN(xs_none.Min());
             PrecisionAssert.IsNaN(xs_none.Max());
+            Assert.AreEqual(ddouble.Zero, xs_none.Sum());
             PrecisionAssert.IsNaN(xs_none.Average());
 
             Assert.AreEqual(1, xs.MinIndex());
@@ -76,6 +77,34 @@ namespace DoubleDoubleTest.DDouble {
             ddouble[] xs = new ddouble[] { 2d, -ddouble.One - half_ulp, half_ulp - 1d };
 
             Assert.AreEqual(ddouble.Zero, xs.Sum());
+        }
+
+        [TestMethod]
+        public void CompensatedAggregatesWithSeparatedTermsTest() {
+            double correction = double.ScaleB(1d, -120), residual = double.ScaleB(1d, -240);
+            ddouble[] values = [1d, correction, residual, -correction, -1d];
+
+            Assert.AreEqual((ddouble)residual, values.Sum());
+            Assert.AreEqual((ddouble)residual / 5, values.Average());
+        }
+
+        [TestMethod]
+        [DataRow(double.PositiveInfinity)]
+        [DataRow(double.NegativeInfinity)]
+        public void SingleInfinityTest(double infinity) {
+            ddouble[] values = [infinity];
+
+            Assert.AreEqual((ddouble)infinity, values.Sum());
+            Assert.AreEqual((ddouble)infinity, values.Average());
+            //TODO CHECK [+Infinity, 1] gives NaN for both aggregates. Expected +Infinity in either order.
+        }
+
+        [TestMethod]
+        public void NaNPropagatesThroughSumAndAverageTest() {
+            ddouble[] values = [1d, ddouble.NaN, 2d];
+
+            PrecisionAssert.IsNaN(values.Sum());
+            PrecisionAssert.IsNaN(values.Average());
         }
     }
 }

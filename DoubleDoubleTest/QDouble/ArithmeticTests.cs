@@ -103,6 +103,26 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void MixedMultiplicationSpecialValuesTest() {
+            Assert.IsTrue(qdouble.IsNegativeInfinity(qdouble.NegativeInfinity * 2d));
+            Assert.IsTrue(qdouble.IsNaN(qdouble.PositiveInfinity * ddouble.Zero));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.One * -0d));
+            Assert.IsTrue(qdouble.IsMinusZero(qdouble.One * ddouble.MinusZero));
+        }
+
+        [TestMethod]
+        public void CheckedIncrementAndDecrementTest() {
+            qdouble fraction = new qdouble(3d, double.ScaleB(1d, -160));
+            qdouble value = fraction;
+
+            Assert.AreEqual(new qdouble(4d, double.ScaleB(1d, -160)), checked(++value));
+            Assert.AreEqual(fraction, checked(--value));
+
+            qdouble infinity = qdouble.PositiveInfinity;
+            Assert.ThrowsExactly<ArithmeticException>(() => _ = checked(++infinity));
+        }
+
+        [TestMethod]
         public void MixedOperatorsTest() {
             foreach (string name in new[] { "op_Addition", "op_Subtraction", "op_Multiply", "op_Division" }) {
                 foreach (Type scalar in new[] { typeof(ddouble), typeof(double) }) {

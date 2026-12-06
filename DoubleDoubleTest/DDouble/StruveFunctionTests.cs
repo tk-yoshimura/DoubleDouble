@@ -7,6 +7,16 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class StruveFunctionTests {
         [TestMethod]
+        [DataRow(1, 1d)]
+        [DataRow(2, -1d)]
+        public void StruveHAndLParityTest(int order, double sign) {
+            const double x = 0.5d;
+
+            PrecisionAssert.AreEqual(sign * ddouble.StruveH(order, x), ddouble.StruveH(order, -x));
+            PrecisionAssert.AreEqual(sign * ddouble.StruveL(order, x), ddouble.StruveL(order, -x));
+        }
+
+        [TestMethod]
         public void StruveHTest() {
             ddouble[] n0_expecteds = {
                 "0",

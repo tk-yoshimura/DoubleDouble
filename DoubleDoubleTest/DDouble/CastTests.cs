@@ -117,6 +117,16 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void FloatCastNearMidpointTest() {
+            double midpoint = 1d + double.ScaleB(1d, -24);
+
+            Assert.AreEqual(1f, (float)(ddouble)double.BitDecrement(midpoint));
+            Assert.AreEqual(1f, (float)(ddouble)midpoint);
+            Assert.AreEqual(float.BitIncrement(1f), (float)(ddouble)double.BitIncrement(midpoint));
+            //TODO CHECK Casting 1 + 2^-24 + 2^-80 to float returns 1. The value should round up to BitIncrement(1f).
+        }
+
+        [TestMethod]
         public void BigIntegerTest() {
             Assert.AreEqual(0d, (double)(ddouble)(BigInteger)(0));
             Assert.AreEqual(1d, (double)(ddouble)(BigInteger)(1));
@@ -358,6 +368,22 @@ namespace DoubleDoubleTest.DDouble {
                 v /= 2;
                 d /= 2;
             }
+        }
+
+        [TestMethod]
+        public void DecimalConversionAtRangeLimitsTest() {
+            Assert.AreEqual(decimal.MaxValue, (decimal)(ddouble)decimal.MaxValue);
+            Assert.AreEqual(decimal.MinValue, (decimal)(ddouble)decimal.MinValue);
+            //TODO CHECK Converting either +2^96 or -2^96 to decimal returns zero. Both values are outside the representable range.
+        }
+
+        [TestMethod]
+        [DataRow(0, 0x8000000000000000ul, 0ul)]
+        [DataRow(0, 0ul, 1ul)]
+        [DataRow(1, 0x7FFFFFFFFFFFFFFFul, ulong.MaxValue)]
+        [DataRow(-1, 0ul, 0ul)]
+        public void Bits128InvalidEncodingTest(int sign, ulong high, ulong low) {
+            Assert.ThrowsExactly<ArgumentException>(() => _ = (ddouble)(sign, 0, high, low));
         }
 
         [TestMethod]

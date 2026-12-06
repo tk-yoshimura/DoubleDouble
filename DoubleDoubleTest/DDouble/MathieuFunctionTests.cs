@@ -2,10 +2,56 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PrecisionTestTools;
 using System;
+using System.Collections.Generic;
 
 namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class MathieuFunctionTests {
+        [TestMethod]
+        [DataRow(1, 0.5d)]
+        [DataRow(2, 4d)]
+        [DataRow(3, 16d)]
+        public void MathieuFourierCoefficientsWithExplicitTermCountTest(int order, double parameter) {
+            ddouble q = parameter;
+            ddouble a = ddouble.MathieuA(order, q), b = ddouble.MathieuB(order, q);
+            var cosine = ddouble.MathieuUtil.GenerateCCoef(order, q, a, terms: 192);
+            var sine = ddouble.MathieuUtil.GenerateSCoef(order, q, b, terms: 192);
+
+            AssertFourierSolution(cosine, order & 1, ddouble.Cos, a, q);
+            AssertFourierSolution(sine, 2 - (order & 1), ddouble.Sin, b, q);
+        }
+
+        [TestMethod]
+        [DataRow(3)]
+        [DataRow(4)]
+        public void MathieuZeroShiftedCoefficientsAtZeroTest(int order) {
+            ddouble[] cosine = new ddouble[order / 2 + 1], sine = new ddouble[(order - 1) / 2 + 1];
+            cosine[^1] = sine[^1] = 1d;
+
+            CollectionAssert.AreEqual(cosine, ddouble.MathieuUtil.GenerateCCoefZeroShifted(order, 0d));
+            CollectionAssert.AreEqual(sine, ddouble.MathieuUtil.GenerateSCoefZeroShifted(order, 0d));
+        }
+
+        private static void AssertFourierSolution(IReadOnlyList<ddouble> coefficients, int first_frequency,
+                                                  Func<ddouble, ddouble> wave, ddouble eigenvalue, ddouble q) {
+            ddouble x = 0.375d, value = 0d, second_derivative = 0d, norm = 0d;
+            for (int i = 0; i < coefficients.Count; i++) {
+                int frequency = first_frequency + 2 * i;
+                ddouble term = coefficients[i] * wave(frequency * x);
+                value += term;
+                second_derivative -= frequency * frequency * term;
+                norm += ddouble.Square(coefficients[i]);
+            }
+            if (first_frequency == 0) {
+                norm += ddouble.Square(coefficients[0]);
+            }
+
+            PrecisionAssert.AlmostEqual(1d, norm, 1e-30);
+            // NIST DLMF 28.2.1 gives the differential equation for the Fourier series.
+            ddouble residual = second_derivative + (eigenvalue - 2d * q * ddouble.Cos(2d * x)) * value;
+            PrecisionAssert.AreEqual(0d, residual, 1e-27);
+        }
+
         [TestMethod]
         public void MathieuATest() {
             ddouble[] n0_expecteds = {
@@ -13948,6 +13994,7 @@ namespace DoubleDoubleTest.DDouble {
 
         [TestMethod]
         public void MathieuAbnormalTest() {
+            //TODO CHECK MathieuS(1, 2^128, 0) throws OverflowException. Odd symmetry gives zero at x = 0.
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuA(17, 0));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuB(17, 0));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuC(17, 0, 0));
@@ -13957,6 +14004,7 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.IsNegativeInfinity(ddouble.MathieuA(0, ddouble.PositiveInfinity));
             PrecisionAssert.AreEqual(ddouble.MathieuA(0, 0), ddouble.MathieuB(0, 0));
             PrecisionAssert.IsNaN(ddouble.MathieuB(1, ddouble.NaN));
+            PrecisionAssert.IsNaN(ddouble.MathieuB(1, double.CopySign(double.NaN, 1d)));
             PrecisionAssert.IsNegativeInfinity(ddouble.MathieuB(1, ddouble.PositiveInfinity));
             PrecisionAssert.IsNaN(ddouble.MathieuC(0, ddouble.NaN, 0));
             PrecisionAssert.IsNaN(ddouble.MathieuC(0, ddouble.PositiveInfinity, 0));

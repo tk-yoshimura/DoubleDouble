@@ -7,6 +7,26 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class JacobiTrigonFunctionTests {
         [TestMethod]
+        [DataRow(0.5d, -0.25d)]
+        [DataRow(0.5d, 1.25d)]
+        [DataRow(double.NaN, 0.5d)]
+        [DataRow(double.PositiveInfinity, 0.5d)]
+        public void JacobiRejectsInvalidArgumentsTest(double x, double m) {
+            PrecisionAssert.IsNaN(ddouble.JacobiSn(x, m));
+            PrecisionAssert.IsNaN(ddouble.JacobiCn(x, m));
+            PrecisionAssert.IsNaN(ddouble.JacobiDn(x, m));
+        }
+
+        [TestMethod]
+        public void JacobiRejectsNaNParameterTest() {
+            double m = double.CopySign(double.NaN, 1d);
+
+            PrecisionAssert.IsNaN(ddouble.JacobiSn(0.5d, m));
+            PrecisionAssert.IsNaN(ddouble.JacobiCn(0.5d, m));
+            PrecisionAssert.IsNaN(ddouble.JacobiDn(0.5d, m));
+        }
+
+        [TestMethod]
         public void JacobiSnTest() {
             ddouble[] k0_expecteds = {
                 "-0.9893582466233817778081235982452886721164",

@@ -16,6 +16,7 @@ namespace DoubleDoubleTest.DDouble {
 
         [TestMethod]
         public void BetaTest() {
+            //TODO CHECK Beta(2^180, 1) returns 1. The defining integral equals 2^-180.
             foreach (ddouble b in tests_ab) {
                 foreach (ddouble a in tests_ab) {
                     Console.WriteLine($"{a},{b}");
@@ -145,6 +146,51 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.IsNaN(ddouble.IncompleteBetaRegularized(1.1, 1, 1));
             PrecisionAssert.IsNaN(ddouble.IncompleteBetaRegularized(0.5, 0, 1));
             PrecisionAssert.IsNaN(ddouble.IncompleteBetaRegularized(0.5, 1, 0));
+        }
+
+        [TestMethod]
+        [DataRow(-2)]
+        [DataRow(-120)]
+        [DataRow(-300)]
+        [DataRow(-600)]
+        public void InverseIncompleteBetaSmallProbabilityTest(int exponent) {
+            ddouble probability = double.ScaleB(1d, exponent);
+            ddouble expected_21 = ddouble.Sqrt(probability);
+            ddouble expected_12 = probability / (1d + ddouble.Sqrt(1d - probability));
+
+            PrecisionAssert.AlmostEqual(expected_21, ddouble.InverseIncompleteBeta(probability, 2d, 1d), 2e-29);
+            PrecisionAssert.AlmostEqual(expected_12, ddouble.InverseIncompleteBeta(probability, 1d, 2d), 2e-29);
+            //TODO CHECK At p = 2^-1000 and (a, b) = (1, 2), the result is about 0.187 times the closed-form value.
+        }
+
+        [TestMethod]
+        [DataRow(-2)]
+        [DataRow(-64)]
+        [DataRow(-120)]
+        public void InverseIncompleteBetaUpperTailTest(int exponent) {
+            ddouble tail = double.ScaleB(1d, exponent);
+            ddouble complement = 1d - ddouble.InverseIncompleteBeta(1d - tail, 1d, 2d);
+
+            PrecisionAssert.AlmostEqual(ddouble.Sqrt(tail), complement, 2e-29);
+        }
+
+        [TestMethod]
+        public void InverseIncompleteBetaExtremeUpperTailStaysInsideDomainTest() {
+            ddouble tail = double.ScaleB(1d, -300);
+            ddouble value = ddouble.InverseIncompleteBeta(1d - tail, 1d, 2d);
+
+            Assert.IsTrue(value > 0d && value < 1d);
+            //TODO CHECK At this input, 1 - value is 2^-128. The closed form gives 2^-150.
+        }
+
+        [TestMethod]
+        [DataRow(-16)]
+        [DataRow(-160)]
+        public void IncompleteBetaRegularizedSmallShapeTest(int exponent) {
+            ddouble b = double.ScaleB(1d, exponent);
+            ddouble expected = -ddouble.Expm1(-b * ddouble.Ln2); // 1 - (1 - x)^b at x = 1/2
+
+            PrecisionAssert.AlmostEqual(expected, ddouble.IncompleteBetaRegularized(0.5d, 1d, b), 2e-29);
         }
 
         [TestMethod]

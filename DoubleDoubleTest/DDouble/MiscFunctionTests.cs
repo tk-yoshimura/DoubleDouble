@@ -1,6 +1,7 @@
 using DoubleDouble;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PrecisionTestTools;
+using System;
 
 namespace DoubleDoubleTest.DDouble {
     [TestClass]
@@ -149,6 +150,38 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(1, -1, 2)]
+        [DataRow(1, 0, 3)]
+        [DataRow(1, 1, 3)]
+        [DataRow(-1, 0, 3)]
+        [DataRow(-1, 1, 3)]
+        public void FrexpNearPowerOfTwoTest(int sign, int side, int expectedExponent) {
+            ddouble value = new ddouble(sign * 8d, sign * side * double.ScaleB(1d, -72));
+            (int exponent, ddouble fraction) = ddouble.Frexp(value);
+
+            Assert.AreEqual(expectedExponent, exponent);
+            Assert.AreEqual(value, ddouble.Ldexp(fraction, exponent));
+            Assert.IsTrue(ddouble.Abs(fraction) >= 1d && ddouble.Abs(fraction) < 2d);
+            //TODO CHECK Frexp(-8 + 2^-72) returns exponent 3 and |fraction| < 1. Exponent 2 normalizes the fraction.
+        }
+
+        [TestMethod]
+        [DataRow(1d, 0d)]
+        [DataRow(3d, 2d)]
+        [DataRow(5d, 2d)]
+        [DataRow(7d, 4d)]
+        public void LdexpSubnormalMidpointTest(double value, double expectedUnits) {
+            double expected = expectedUnits * double.Epsilon;
+            ddouble positive = ddouble.Ldexp(value, -1075), negative = ddouble.Ldexp(-value, -1075);
+
+            Assert.AreEqual((ddouble)expected, positive);
+            Assert.AreEqual((ddouble)(-expected), negative);
+            Assert.IsTrue(ddouble.IsPositive(positive));
+            Assert.IsTrue(ddouble.IsNegative(negative));
+            //TODO CHECK Ldexp(1 + 2^-54, -1075) returns zero. The low component moves the exact result above the midpoint.
+        }
+
+        [TestMethod]
         public void AjdustScaleTest() {
             Assert.AreEqual((-1, 0.125d), ddouble.AdjustScale(-3, 0.25d));
             Assert.AreEqual((5, 8d), ddouble.AdjustScale(3, 0.25d));
@@ -274,6 +307,36 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(0d)]
+        [DataRow(-0d)]
+        public void AdjustScalePreservesZeroSignsTest(double zero) {
+            var (exp1, scalar) = ddouble.AdjustScale(7, zero);
+            var (exp2, pair) = ddouble.AdjustScale(7, (zero, zero));
+            var (exp3, triple) = ddouble.AdjustScale(7, (zero, zero, zero));
+            var (exp4, quadruple) = ddouble.AdjustScale(7, (zero, zero, zero, zero));
+
+            Assert.AreEqual((0, 0, 0, 0), (exp1, exp2, exp3, exp4));
+            long expected = BitConverter.DoubleToInt64Bits(zero);
+            foreach (ddouble value in new[] {
+                scalar, pair.a, pair.b, triple.a, triple.b, triple.c,
+                quadruple.a, quadruple.b, quadruple.c, quadruple.d,
+            }) {
+                Assert.AreEqual(expected, BitConverter.DoubleToInt64Bits(value.Hi));
+            }
+        }
+
+        [TestMethod]
+        public void AdjustScaleFourArgumentsWithInfinityTest() {
+            var (exponent, scaled) = ddouble.AdjustScale(7, (1d, 2d, 3d, ddouble.PositiveInfinity));
+
+            Assert.AreEqual(0, exponent);
+            PrecisionAssert.IsNaN(scaled.a);
+            PrecisionAssert.IsNaN(scaled.b);
+            PrecisionAssert.IsNaN(scaled.c);
+            PrecisionAssert.IsNaN(scaled.d);
+        }
+
+        [TestMethod]
         public void AgmTest() {
             PrecisionAssert.AlmostEqual(3 * ddouble.Pi / (4 * ddouble.EllipticK(ddouble.Rcp(9))), ddouble.Agm(1, 2), 1e-31);
             PrecisionAssert.AlmostEqual(5 * ddouble.Pi / (2 * ddouble.EllipticK(4 * ddouble.Rcp(25))), ddouble.Agm(3, 7), 1e-31);
@@ -281,12 +344,28 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.AlmostEqual(65 * ddouble.Pi / (4 * ddouble.EllipticK(3969 * ddouble.Rcp(4225))), ddouble.Agm(64, 1), 1e-31);
             Assert.IsTrue(ddouble.Agm(1, double.Epsilon) > 0);
             PrecisionAssert.AreEqual(0d, ddouble.Agm(1, 0));
+            PrecisionAssert.IsPlusZero(ddouble.Agm(0, 1));
             PrecisionAssert.IsNaN(ddouble.Agm(-1, 1));
             PrecisionAssert.IsNaN(ddouble.Agm(1, -1));
             PrecisionAssert.IsNaN(ddouble.Agm(ddouble.NaN, 1));
             PrecisionAssert.IsNaN(ddouble.Agm(1, ddouble.NaN));
             PrecisionAssert.IsPositiveInfinity(ddouble.Agm(ddouble.PositiveInfinity, 1));
             PrecisionAssert.IsPositiveInfinity(ddouble.Agm(1, ddouble.PositiveInfinity));
+        }
+
+        [TestMethod]
+        public void AgmEpsTest() {
+            PrecisionAssert.AlmostEqual("7.724737532873698053890693725440486996398e7", ddouble.Agm(ddouble.Ldexp(1, 31), ddouble.Ldexp(1, -30)), 1e-31);
+            PrecisionAssert.AlmostEqual("3.924665036863249817702529876635086134726e7", ddouble.Agm(ddouble.Ldexp(1, 30), ddouble.Ldexp(1, -30)), 1e-31);
+            PrecisionAssert.AlmostEqual("1.994501903979684333586531576650617542779e7", ddouble.Agm(ddouble.Ldexp(1, 29), ddouble.Ldexp(1, -30)), 1e-31);
+            PrecisionAssert.AlmostEqual("7.964319464851089611979312045036568096161e-11", ddouble.Agm(ddouble.Ldexp(1, -29), ddouble.Ldexp(1, -80)), 1e-31);
+            PrecisionAssert.AlmostEqual("7.823252484312648106986420400979712841355e177", ddouble.Agm(ddouble.Ldexp(1, 600), ddouble.Ldexp(1, -600)), 1e-31);
+
+            PrecisionAssert.AlmostEqual("1.153892954570716465764042724415288679914e8", ddouble.Agm(ddouble.Ldexp(1.5, 31), ddouble.Ldexp(1.25, -30)), 1e-31);
+            PrecisionAssert.AlmostEqual("5.862127535404599387443480555139158673166e7", ddouble.Agm(ddouble.Ldexp(1.5, 30), ddouble.Ldexp(1.25, -30)), 1e-31);
+            PrecisionAssert.AlmostEqual("2.978907688528774265530246706698780772569e7", ddouble.Agm(ddouble.Ldexp(1.5, 29), ddouble.Ldexp(1.25, -30)), 1e-31);
+            PrecisionAssert.AlmostEqual("1.188748265131346893680343742846339241105e-10", ddouble.Agm(ddouble.Ldexp(1.5, -29), ddouble.Ldexp(1.25, -80)), 1e-31);
+            PrecisionAssert.AlmostEqual("1.173231133749915837166334201968467631439e178", ddouble.Agm(ddouble.Ldexp(1.5, 600), ddouble.Ldexp(1.25, -600)), 1e-31);
         }
 
         [TestMethod]
@@ -346,6 +425,22 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.IsNaN(ddouble.Ldexp(ddouble.NaN, 2));
             PrecisionAssert.IsNaN(ddouble.Ldexp(ddouble.NaN, -2));
+        }
+
+        [TestMethod]
+        [DataRow(double.NaN, 1d, 2d)]
+        [DataRow(1d, double.NaN, 2d)]
+        [DataRow(1d, 2d, double.NaN)]
+        public void ThreeArgumentGeometricMeanWithNaNTest(double a, double b, double c) {
+            PrecisionAssert.IsNaN(ddouble.GeometricMean(a, b, c));
+        }
+
+        [TestMethod]
+        [DataRow(0d, 1d, 2d)]
+        [DataRow(1d, 0d, 2d)]
+        [DataRow(1d, 2d, 0d)]
+        public void ThreeArgumentGeometricMeanWithZeroTest(double a, double b, double c) {
+            PrecisionAssert.IsPlusZero(ddouble.GeometricMean(a, b, c));
         }
 
         [TestMethod]

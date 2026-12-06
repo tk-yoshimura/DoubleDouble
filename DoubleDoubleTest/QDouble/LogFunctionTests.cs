@@ -221,6 +221,17 @@ namespace DoubleDoubleTest.QDouble {
             }
         }
 
+        [TestMethod]
+        public void Log2AndLog10OfOnePlusTest() {
+            qdouble log10e = "0.43429448190325182765112891891660508229439700580366656611445378316586465";
+            double tiny = double.ScaleB(1d, -220);
+
+            AssertRelative(qdouble.Log2P1(tiny), tiny * qdouble.LbE);
+            AssertRelative(qdouble.Log10P1(-tiny), -tiny * log10e);
+            Assert.AreEqual((qdouble)2d, qdouble.Log2P1(3d));
+            AssertRelative(qdouble.Log10P1(9d), qdouble.One);
+        }
+
         private static void AssertRelative(qdouble actual, qdouble expected) {
             Assert.IsTrue(qdouble.Abs(actual - expected) < qdouble.Abs(expected) * 2e-62,
                 $"Expected {expected:e63}, actual {actual:e63}");

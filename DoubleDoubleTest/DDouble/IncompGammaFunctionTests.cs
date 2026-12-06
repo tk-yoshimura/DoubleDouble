@@ -8,6 +8,45 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class IncompGammaFunctionTests {
         [TestMethod]
+        [DataRow(-2)]
+        [DataRow(-64)]
+        [DataRow(-600)]
+        [DataRow(-1074)]
+        public void InverseIncompleteGammaShapeOneTest(int exponent) {
+            ddouble tail = double.ScaleB(1d, exponent), complement = 1d - tail;
+            ddouble near_zero = -ddouble.Log1p(-tail), far_from_zero = -exponent * ddouble.Ln2;
+            const double tolerance = 2e-29;
+
+            // NIST DLMF 8.4.5 gives Q(1, x) = exp(-x).
+            ddouble from_lower_tail = ddouble.InverseLowerIncompleteGamma(1d, tail);
+            ddouble from_upper_complement = ddouble.InverseUpperIncompleteGamma(1d, complement);
+            Assert.IsTrue(from_lower_tail > 0d);
+            Assert.IsTrue(from_upper_complement > 0d);
+            PrecisionAssert.AlmostEqual(near_zero, from_lower_tail, tolerance);
+            PrecisionAssert.AlmostEqual(near_zero, from_upper_complement, tolerance);
+            PrecisionAssert.AlmostEqual(far_from_zero, ddouble.InverseLowerIncompleteGamma(1d, complement), tolerance);
+            PrecisionAssert.AlmostEqual(far_from_zero, ddouble.InverseUpperIncompleteGamma(1d, tail), tolerance);
+        }
+
+        [TestMethod]
+        [DataRow(0.25d)]
+        [DataRow(4d)]
+        [DataRow(32d)]
+        [DataRow(128d)]
+        public void InverseIncompleteGammaShapeTwoTest(double argument) {
+            ddouble x = argument;
+            ddouble upper = (1d + x) * ddouble.Exp(-x);
+            ddouble lower = 1d - upper;
+
+            PrecisionAssert.AlmostEqual(x, ddouble.InverseUpperIncompleteGamma(2d, upper), 2e-28);
+
+            // Validate the tail represented by the rounded lower probability.
+            ddouble from_lower = ddouble.InverseLowerIncompleteGamma(2d, lower);
+            ddouble recovered_upper = (1d + from_lower) * ddouble.Exp(-from_lower);
+            PrecisionAssert.AlmostEqual(1d - lower, recovered_upper, 2e-28);
+        }
+
+        [TestMethod]
         public void LowerIncompleteGammaTest() {
             ddouble[] xp0625_expecteds = {
                 ddouble.PositiveInfinity,
@@ -3312,6 +3351,8 @@ namespace DoubleDoubleTest.DDouble {
 
         [TestMethod]
         public void IncompleteGammaAbnormalTest() {
+            //TODO CHECK At nu = 2^-11, Q(nu, 1) and its inverse at p = 1.0717457470309427e-4 return zero.
+            // The unregularized upper integral divided by Gamma(nu) gives that probability at x = 1.
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.LowerIncompleteGamma(172, 1));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.UpperIncompleteGamma(172, 1));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.LowerIncompleteGammaRegularized(8193, 1));
