@@ -83,7 +83,7 @@ namespace DoubleDouble {
             bool horizontal = Abs(x) >= Abs(y);
             qdouble numerator = horizontal ? y : x, denominator = horizontal ? x : y;
             qdouble ratio = numerator / denominator;
-            
+
             qdouble angle = Atan(ratio);
             if (horizontal) {
                 return IsPositive(x) ? angle : angle + CopySign(Pi, y);
