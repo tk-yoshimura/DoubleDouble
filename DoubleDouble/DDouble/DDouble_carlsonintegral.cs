@@ -14,7 +14,7 @@ namespace DoubleDouble {
                 return PositiveInfinity;
             }
 
-            (int scale, (ddouble xn, ddouble yn)) = AdjustScale(exp: 0, (x, y));
+            (int scale, (ddouble xn, ddouble yn)) = AdjustScale(exp: RootScaleExponent, (x, y));
             ddouble sqrtx = CarlsonNormalizedRoot(x, xn, scale);
             ddouble sqrty = CarlsonNormalizedRoot(y, yn, scale);
             (x, y) = (xn, yn);
@@ -133,11 +133,7 @@ namespace DoubleDouble {
                 return 0d;
             }
 
-            if ((IsZero(x) && IsZero(y)) || (IsZero(y) && IsZero(z)) || (IsZero(z) && IsZero(x))) {
-                return PositiveInfinity;
-            }
-
-            (int scale, (ddouble xn, ddouble yn, ddouble zn)) = AdjustScale(exp: 0, (x, y, z));
+            (int scale, (ddouble xn, ddouble yn, ddouble zn)) = AdjustScale(exp: RootScaleExponent, (x, y, z));
             ddouble sqrtx = CarlsonNormalizedRoot(x, xn, scale);
             ddouble sqrty = CarlsonNormalizedRoot(y, yn, scale);
             ddouble sqrtz = CarlsonNormalizedRoot(z, zn, scale);
@@ -321,6 +317,8 @@ namespace DoubleDouble {
 
         internal static partial class Consts {
             internal static class CarlsonIntegrals {
+                // Leave room for both words of even the smallest scaled square root in RC and RF.
+                public const int RootScaleExponent = 192;
                 public static readonly double Eps = double.ScaleB(1, -1000);
                 public static readonly double RGLimitEps = double.ScaleB(1, -105);
 

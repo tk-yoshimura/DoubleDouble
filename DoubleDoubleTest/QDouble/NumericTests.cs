@@ -63,6 +63,23 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void CastRoundsBinary64MidpointAndSparseResidualTest(bool odd_lower) {
+            double lower = odd_lower ? double.BitIncrement(1d) : 1d;
+            double upper = double.BitIncrement(lower), even = odd_lower ? upper : lower;
+            ddouble midpoint = new(lower, double.ScaleB(1d, -53));
+            qdouble tie = midpoint;
+            Assert.AreEqual(ddouble.Zero, tie.Lo);
+
+            foreach (double sign in new[] { 1d, -1d }) {
+                Assert.AreEqual(sign * even, (double)(sign > 0d ? tie : -tie));
+                Assert.AreEqual(sign * lower, (double)new qdouble(sign * midpoint, -sign * double.Epsilon));
+                Assert.AreEqual(sign * upper, (double)new qdouble(sign * midpoint, sign * double.Epsilon));
+            }
+        }
+
+        [TestMethod]
         public void CastNearBinary64OverflowTest() {
             double half_gap = double.ScaleB(1d, 970);
             ddouble correction = new ddouble(double.BitDecrement(half_gap), double.Epsilon);

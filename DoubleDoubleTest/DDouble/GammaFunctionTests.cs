@@ -102,6 +102,28 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(-65)]
+        [DataRow(-64)]
+        [DataRow(-63)]
+        public void RcpGammaAcrossTinyArgumentCutoffTest(int exponent) {
+            foreach (double sign in new[] { 1d, -1d }) {
+                ddouble x = sign * double.ScaleB(1d, exponent);
+                ddouble expected = x * (1d + x * ddouble.EulerGamma);
+
+                PrecisionAssert.AlmostEqual(expected, ddouble.RcpGamma(x), 2e-29);
+            }
+        }
+
+        [TestMethod]
+        public void RcpGammaClassifiesLargeNegativeArgumentsInReflectionRangeTest() {
+            foreach (double head in new[] { double.ScaleB(1d, 1022), double.BitDecrement(double.ScaleB(1d, 1023)) }) {
+                PrecisionAssert.IsPlusZero(ddouble.RcpGamma(-head));
+                PrecisionAssert.IsPositiveInfinity(ddouble.RcpGamma(new ddouble(-head, 0.5d)));
+                PrecisionAssert.IsNegativeInfinity(ddouble.RcpGamma(new ddouble(-head, -0.5d)));
+            }
+        }
+
+        [TestMethod]
         [DataRow(174)]
         [DataRow(175)]
         [DataRow(176)]

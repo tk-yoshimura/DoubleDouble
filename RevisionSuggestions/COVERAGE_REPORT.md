@@ -1,8 +1,8 @@
 # Branch coverage report
 
-The table covers functions investigated in the May and December 2026 coverage changes (`12570c7`, `d4e5126`, `c7c4ffb`, `c9c45a0`, `1629416`) and the issue records in this directory. The follow-up investigates the five lowest measured rates from the baseline. The current audit starts with the inverse incomplete gamma kernel and follows the next lowest rates that were still open for investigation.
+The table covers functions investigated in the May and December 2026 coverage changes (`12570c7`, `d4e5126`, `c7c4ffb`, `c9c45a0`, `1629416`) and in the issue records in this directory. This round follows the previously unreviewed low-coverage rows starting with Carlson RF and CosPiHalf.
 
-The previous Debug run at `0ba5a32` passed 1,012 `DoubleDoubleTest` cases. The current run passed 1,028. Both used Coverlet 6.0.4 in single-hit mode. Percentages use covered branch outcomes divided by instrumented branch outcomes. Rows with multiple overloads sum their branch counts. `N/A` denotes zero instrumented branch outcomes.
+The baseline Debug run represented by `4510428` passed 1,028 `DoubleDoubleTest` cases. The follow-up passed 1,042. Both used Coverlet 6.0.4 in single-hit mode. Percentages use covered branch outcomes divided by instrumented branch outcomes. Rows with multiple overloads sum their branch counts. `N/A` denotes zero instrumented branch outcomes.
 
 | Function | Coverage | Note | Date |
 | --- | ---: | --- | --- |
@@ -24,18 +24,18 @@ The previous Debug run at `0ba5a32` passed 1,012 `DoubleDoubleTest` cases. The c
 | `ddouble.Binomial` | 100% | 20/20 branches covered. | 2026-12-22 |
 | `ddouble.BitDecrement` | N/A | 0/0 instrumented branches. | 2026-12-22 |
 | `ddouble.BitIncrement` | N/A | 0/0 instrumented branches. | 2026-12-22 |
-| `ddouble.CarlsonRC` | 100% | 24/24 branches covered. | 2026-12-22 |
+| `ddouble.CarlsonRC` | 100% | 24/24 branches covered. Scaling retains the precision of both words of the smallest square root. Tests verify the logarithmic limit across extreme exponent gaps. | 2026-12-22 |
 | `ddouble.CarlsonRD` | 100% | 28/28 branches covered. | 2026-12-22 |
-| `ddouble.CarlsonRF` | 93.18% | 41/44 branches covered. Uncovered outcomes at [L136](../DoubleDouble/DDouble/DDouble_carlsonintegral.cs#L136). | 2026-12-22 |
-| `ddouble.CarlsonRG` | 97.06% | 33/34 branches covered. Uncovered outcomes at [L309](../DoubleDouble/DDouble/DDouble_carlsonintegral.cs#L309). | 2026-12-22 |
+| `ddouble.CarlsonRF` | 100% | 32/32 branches covered. Previously 41/44. Tests verify extreme exponent gaps and all positions of two signed zeros. Equal arguments route to RC, so the later two-zero check was unreachable. | 2026-12-22 |
+| `ddouble.CarlsonRG` | 97.06% | 33/34 branches covered. Uncovered outcomes at [L305](../DoubleDouble/DDouble/DDouble_carlsonintegral.cs#L305). | 2026-12-22 |
 | `ddouble.CarlsonRJ` | 100% | 50/50 branches covered. | 2026-12-22 |
 | `ddouble.ChebyshevT` | 100% | 10/10 branches covered. | 2026-12-22 |
 | `ddouble.ChebyshevU` | 100% | 10/10 branches covered. | 2026-12-22 |
 | `ddouble.Clamp` | 100% | 2/2 branches covered. | 2026-12-22 |
 | `ddouble.Clausen` | 100% | 10/10 branches covered. | 2026-12-22 |
 | `ddouble.CompareTo` | 100% | 14/14 branches covered. | 2026-12-22 |
-| `ddouble.CosPi` | N/A | 0/0 instrumented branches. Forwards to CosPiHalf, which is measured separately. | 2026-12-22 |
-| `ddouble.CosPiHalf` | 93.75% | 15/16 branches covered. Uncovered outcomes at [L133](../DoubleDouble/DDouble/DDouble_sincos.cs#L133). | 2026-12-22 |
+| `ddouble.CosPi` | N/A | 0/0 instrumented branches. Forwards to CosPiHalf, which is measured separately. The public cosine and sine functions return NaN when doubling the argument overflows. Tests exercise the boundary and both signs. | 2026-12-22 |
+| `ddouble.CosPiHalf` | 93.75% | 15/16 branches covered. Uncovered outcomes at [L133](../DoubleDouble/DDouble/DDouble_sincos.cs#L133). Sparse phase offsets remain visible for huge finite arguments passed directly to this half-angle evaluator. The sole uncovered outcome is the Debug range assertion. | 2026-12-22 |
 | `ddouble.Cyclotomic` | 100% | 4/4 branches covered. | 2026-12-22 |
 | `ddouble.DirichletEta` | 100% | 6/6 branches covered. | 2026-12-22 |
 | `ddouble.EllipticE` | 100% | 12/12 branches covered. | 2026-12-22 |
@@ -108,7 +108,7 @@ The previous Debug run at `0ba5a32` passed 1,012 `DoubleDoubleTest` cases. The c
 | `ddouble.Polylog` | 100% | 16/16 branches covered. | 2026-12-22 |
 | `ddouble.Pow` | 100% | 56/56 branches covered. | 2026-12-22 |
 | `ddouble.Pow2` | 100% | 16/16 branches covered. | 2026-12-22 |
-| `ddouble.RcpGamma` | 94.44% | 17/18 branches covered. Uncovered outcomes at [L317](../DoubleDouble/DDouble/DDouble_gamma.cs#L317). | 2026-12-22 |
+| `ddouble.RcpGamma` | 100% | 16/16 branches covered. Previously 17/18. The earlier domain checks guarantee a finite input at the tiny-argument cutoff. Tests cover the cutoff and large negative reflection within the finite phase range. | 2026-12-22 |
 | `ddouble.RiemannZeta` | 100% | 32/32 branches covered. | 2026-12-22 |
 | `ddouble.RootN` | 100% | 20/20 branches covered. | 2026-12-22 |
 | `ddouble.StruveH` | 100% | 20/20 branches covered. | 2026-12-22 |
@@ -136,7 +136,7 @@ The previous Debug run at `0ba5a32` passed 1,012 `DoubleDoubleTest` cases. The c
 | `DoubleDoubleEnumerableExpand.Sum` | 100% | 2/2 branches covered. | 2026-12-22 |
 | `qdouble from binary tuple` | 100% | 16/16 branches covered. Binary tuple validation. | 2026-12-22 |
 | `qdouble to ddouble` | 100% | 2/2 branches covered. Double-double conversion. | 2026-12-22 |
-| `qdouble to double` | 93.75% | 15/16 branches covered. Uncovered outcomes at [L72](../DoubleDouble/QDouble/QDouble.cs#L72). Binary64 conversion. | 2026-12-22 |
+| `qdouble to double` | 93.75% | 15/16 branches covered. Uncovered outcomes at [L72](../DoubleDouble/QDouble/QDouble.cs#L72). Binary64 conversion. Tests cover even and odd binary64 midpoints and sparse residuals on either side. The late tie check remains uncovered because the exact midpoint cases tested take the zero-residual path. | 2026-12-22 |
 | `qdouble.AddUnitChecked` | 100% | 4/4 branches covered. Shared implementation for checked increment and decrement. | 2026-12-22 |
 | `qdouble.AdjustScale` | N/A | 0/0 instrumented branches. | 2026-12-22 |
 | `qdouble.AdjustScaleValue` | 100% | 4/4 branches covered. | 2026-12-22 |
@@ -190,4 +190,4 @@ The previous Debug run at `0ba5a32` passed 1,012 `DoubleDoubleTest` cases. The c
 | `UInt128.RightShift` | 100% | 4/4 branches covered. | 2026-12-22 |
 | `UInt128.RoundDiv` | 100% | 2/2 branches covered. | 2026-12-22 |
 | `UInt128.TryParse` | 100% | 12/12 branches covered. | 2026-12-22 |
-| `UInt128.TryParseDecimal` | 93.75% | 15/16 branches covered. Uncovered outcomes at [L52](../DoubleDouble/UInt128/UInt128_parse.cs#L52). | 2026-12-22 |
+| `UInt128.TryParseDecimal` | 100% | 16/16 branches covered. Previously 15/16. Tests reject empty spans and lone line feeds, including the empty digit group reached after stripping the line feed. | 2026-12-22 |

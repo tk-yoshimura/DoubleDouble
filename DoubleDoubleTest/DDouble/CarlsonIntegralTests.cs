@@ -35,6 +35,33 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void CarlsonRFWithTwoSignedZerosTest() {
+            ddouble p = ddouble.PlusZero, m = ddouble.MinusZero;
+            PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRF(p, m, 1d));
+            PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRF(m, 1d, p));
+            PrecisionAssert.IsPositiveInfinity(ddouble.CarlsonRF(1d, p, m));
+        }
+
+        [TestMethod]
+        [DataRow(-1074, 1022)]
+        [DataRow(-1074, 1023)]
+        [DataRow(-1060, 1023)]
+        public void CarlsonRFAndRCAcrossExtremeExponentGapsTest(int small_exponent, int large_exponent) {
+            ddouble small = double.ScaleB(1d, small_exponent);
+            ddouble large = double.ScaleB(1d, large_exponent);
+            ddouble scale = ddouble.Sqrt(large);
+            ddouble half_log_ratio = (large_exponent - small_exponent) * 0.5d * ddouble.Ln2;
+
+            // The omitted terms in the logarithmic limits are of order small/large times log(large/small).
+            ddouble expected_rf = 2d * ddouble.Ln2 + half_log_ratio;
+            ddouble expected_rc = ddouble.Ln2 + half_log_ratio;
+            PrecisionAssert.AlmostEqual(expected_rf, scale * ddouble.CarlsonRF(0d, small, large), 2e-29);
+            PrecisionAssert.AlmostEqual(expected_rf, scale * ddouble.CarlsonRF(large, 0d, small), 2e-29);
+            PrecisionAssert.AlmostEqual(expected_rc, scale * ddouble.CarlsonRC(large, small), 2e-29);
+            PrecisionAssert.AlmostEqual(expected_rc, scale * ddouble.CarlsonRF(small, large, small), 2e-29);
+        }
+
+        [TestMethod]
         [DataRow(0d, 0d, 1d)]
         [DataRow(0d, 1d, 0d)]
         [DataRow(1d, 0d, 0d)]

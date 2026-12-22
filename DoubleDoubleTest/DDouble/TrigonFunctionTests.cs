@@ -188,6 +188,33 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void SinPiAndCosPiReturnNaNAcrossDoublingOverflowTest() {
+            double boundary = double.ScaleB(1d, 1023);
+            ddouble below = new(double.BitDecrement(boundary), 0.25d);
+            ddouble diagonal = ddouble.Sqrt2 / 2d;
+            PrecisionAssert.AlmostEqual(diagonal, ddouble.CosPi(below), 1e-31);
+            PrecisionAssert.AlmostEqual(-diagonal, ddouble.SinPi(-below), 1e-31);
+
+            foreach (double head in new[] { boundary, double.BitIncrement(boundary), double.MaxValue }) {
+                ddouble x = new(head, 0.25d);
+                PrecisionAssert.IsNaN(ddouble.CosPi(x));
+                PrecisionAssert.IsNaN(ddouble.CosPi(-x));
+                PrecisionAssert.IsNaN(ddouble.SinPi(x));
+                PrecisionAssert.IsNaN(ddouble.SinPi(-x));
+            }
+        }
+
+        [TestMethod]
+        public void CosPiHalfRetainsSparsePhaseAtLargeArgumentsTest() {
+            foreach (double head in new[] { double.ScaleB(1d, 1023), double.MaxValue }) {
+                ddouble quarter = new(head, 0.5d), odd = new(head, 1d), half_period = new(head, 2d);
+                PrecisionAssert.AlmostEqual(ddouble.Sqrt2 / 2d, ddouble.CosPiHalf(quarter), 1e-31);
+                PrecisionAssert.IsPlusZero(ddouble.CosPiHalf(-odd));
+                Assert.AreEqual(ddouble.MinusOne, ddouble.CosPiHalf(half_period));
+            }
+        }
+
+        [TestMethod]
         public void CosPiPreservesSmallOffsetsFromHalfIntegersTest() {
             double offset = double.ScaleB(1d, -120);
             ddouble expected = ddouble.Pi * offset;

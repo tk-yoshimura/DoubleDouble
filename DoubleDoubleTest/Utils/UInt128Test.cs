@@ -297,6 +297,17 @@ namespace DoubleDoubleTest.Utils {
         }
 
         [TestMethod]
+        [DataRow("")]
+        [DataRow("\n")]
+        public void DecimalParsingRejectsAnEmptyDigitSpanTest(string text) {
+            Assert.IsFalse(UInt128.TryParseDecimal(text, out UInt128 result));
+            Assert.AreEqual(UInt128.Zero, result);
+            Assert.IsFalse(UInt128.TryParse(text, out result));
+            Assert.AreEqual(UInt128.Zero, result);
+            Assert.ThrowsExactly<FormatException>(() => UInt128.Parse(text));
+        }
+
+        [TestMethod]
         [DataRow("\u0661")]
         [DataRow("00\u0661\n")]
         [DataRow("123\n456")]

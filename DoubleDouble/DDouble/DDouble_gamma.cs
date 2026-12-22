@@ -314,7 +314,7 @@ namespace DoubleDouble {
                 return IsZero(sinpi) ? Zero : CopySign(Pow2(-ReflectedLogGamma(x, sinpi) * LbE), sinpi);
             }
 
-            if (IsFinite(x) && ILogB(x) < -64) {
+            if (ILogB(x) < -64) {
                 ddouble y = x * (1d + x * EulerGamma);
                 return y;
             }
