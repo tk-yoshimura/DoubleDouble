@@ -388,6 +388,16 @@ namespace DoubleDouble {
                 return Array.AsReadOnly(coef_swaped);
             }
 
+            private static bool TryDefaultCoefficientCount(double q, double order_factor, out int terms) {
+                double count = double.Pow(q, 0.2475) * order_factor;
+                if (count < (double)Array.MaxLength + 1d) {
+                    terms = int.Max(128, unchecked((int)count));
+                    return true;
+                }
+                terms = 0;
+                return false;
+            }
+
             internal static ReadOnlyCollection<ddouble> GenerateCCoef(int n, ddouble q, ddouble a, int terms = -1) {
                 Debug.Assert(q >= 0d, nameof(q));
 
@@ -398,7 +408,9 @@ namespace DoubleDouble {
                     return GenerateCCoefZeroShifted(n, q);
                 }
 
-                terms = (terms > 0) ? terms : int.Max(128, checked((int)(double.Pow(q.Hi, 0.2475) * (0.100 * n + 12.056))));
+                if (terms <= 0 && !TryDefaultCoefficientCount(q.Hi, 0.100 * n + 12.056, out terms)) {
+                    return Array.AsReadOnly(Array.Empty<ddouble>());
+                }
 
                 ddouble invq = 1d / q;
 
@@ -570,7 +582,9 @@ namespace DoubleDouble {
                     return GenerateSCoefZeroShifted(n, q);
                 }
 
-                terms = (terms > 0) ? terms : int.Max(128, checked((int)(double.Pow(q.Hi, 0.2475) * (0.094 * n + 11.830))));
+                if (terms <= 0 && !TryDefaultCoefficientCount(q.Hi, 0.094 * n + 11.830, out terms)) {
+                    return Array.AsReadOnly(Array.Empty<ddouble>());
+                }
 
                 ddouble invq = 1d / q;
 

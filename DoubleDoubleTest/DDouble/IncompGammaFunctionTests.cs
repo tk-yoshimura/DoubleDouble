@@ -33,6 +33,48 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(-1)]
+        [DataRow(0)]
+        [DataRow(1)]
+        public void InverseIncompleteGammaShapeOneAcrossContinuedFractionCutoffTest(int side) {
+            double cutoff = 1.125d;
+            ddouble x = side switch {
+                -1 => double.BitDecrement(cutoff),
+                1 => double.BitIncrement(cutoff),
+                _ => cutoff,
+            };
+            ddouble upper = ddouble.Exp(-x), lower = -ddouble.Expm1(-x);
+
+            PrecisionAssert.AlmostEqual(x, ddouble.InverseLowerIncompleteGamma(1d, lower), 2e-29);
+            PrecisionAssert.AlmostEqual(x, ddouble.InverseUpperIncompleteGamma(1d, upper), 2e-29);
+        }
+
+        [TestMethod]
+        [DataRow(-1022)]
+        [DataRow(-1073)]
+        [DataRow(-1074)]
+        public void InverseIncompleteGammaShapeTwoAtSubnormalUpperTailTest(int exponent) {
+            ddouble upper = double.ScaleB(1d, exponent);
+            ddouble log_upper = exponent * ddouble.Ln2;
+            ddouble lo = -log_upper, hi = lo + 16d;
+
+            // Solve log(Q(2, x)) = log(1 + x) - x by bisection without forming exp(-x).
+            for (int i = 0; i < 112; i++) {
+                ddouble mid = ddouble.Ldexp(lo + hi, -1);
+                if (ddouble.Log1p(mid) - mid > log_upper) {
+                    lo = mid;
+                }
+                else {
+                    hi = mid;
+                }
+            }
+
+            ddouble expected = ddouble.Ldexp(lo + hi, -1);
+            PrecisionAssert.AlmostEqual(expected, ddouble.InverseUpperIncompleteGamma(2d, upper), 2e-29);
+            PrecisionAssert.AlmostEqual(expected, ddouble.InverseLowerIncompleteGamma(2d, 1d - upper), 2e-29);
+        }
+
+        [TestMethod]
         [DataRow(0.25d)]
         [DataRow(4d)]
         [DataRow(32d)]

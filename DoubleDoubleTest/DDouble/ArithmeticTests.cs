@@ -560,6 +560,27 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(1d)]
+        [DataRow(-1d)]
+        public void MultiplyWithCompensationRetainsFiniteProductAtOverflowMidpointTest(double sign) {
+            ddouble a = new(sign * double.ScaleB(1d, 1023), sign * double.BitIncrement(double.ScaleB(1d, 968)));
+            double b_tail = double.BitDecrement(double.BitDecrement(double.ScaleB(1d, -54)));
+            ddouble b = new(double.BitDecrement(2d), b_tail);
+
+            // The product is MaxValue plus 2^970 - 2^916 + 2^914 - 2^864 - 2^810.
+            (ddouble hi, ddouble lo) = MultiplyWithCompensation(a, b);
+            ddouble expected_hi = new(sign * double.MaxValue, sign * double.BitDecrement(double.ScaleB(1d, 970)));
+            ddouble expected_lo = new(sign * double.BitDecrement(double.ScaleB(5d, 914)), -sign * double.ScaleB(1d, 810));
+            Assert.AreEqual(expected_hi, hi);
+            Assert.AreEqual(expected_lo, lo);
+            Assert.AreEqual(new qdouble(expected_hi, expected_lo), (qdouble)a * (qdouble)b);
+
+            (ddouble overflow, ddouble error) = MultiplyWithCompensation(a, new ddouble(b.Hi, double.BitIncrement(b_tail)));
+            Assert.AreEqual((ddouble)(sign * double.PositiveInfinity), overflow);
+            Assert.AreEqual(ddouble.Zero, error);
+        }
+
+        [TestMethod]
         public void FusedMultiplyAddTest() {
             Assert.AreEqual((ddouble)10d, ddouble.FusedMultiplyAdd(2d, 3d, 4d));
 

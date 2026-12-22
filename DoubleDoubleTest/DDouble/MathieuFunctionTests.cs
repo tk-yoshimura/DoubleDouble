@@ -14042,6 +14042,19 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(1, 1)]
+        [DataRow(1, -1)]
+        [DataRow(2, 1)]
+        [DataRow(2, -1)]
+        public void MathieuReturnsNaNWhenCoefficientCountExceedsArrayLimitTest(int order, int sign) {
+            ddouble q = sign * double.ScaleB(1d, 128);
+
+            PrecisionAssert.IsNaN(ddouble.MathieuC(order, q, 0.375d));
+            PrecisionAssert.IsNaN(ddouble.MathieuS(order, q, 0.375d));
+            PrecisionAssert.IsMinusZero(ddouble.MathieuS(order, q, -0d));
+        }
+
+        [TestMethod]
         public void MathieuAbnormalTest() {
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuA(17, 0));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = ddouble.MathieuB(17, 0));

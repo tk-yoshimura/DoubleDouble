@@ -1,8 +1,8 @@
 # Branch coverage report
 
-The table covers functions investigated in the May and December 2026 coverage changes (`12570c7`, `d4e5126`, `c7c4ffb`, `c9c45a0`, `1629416`) and the issue records in this directory. The follow-up investigates the five lowest measured rates from the baseline.
+The table covers functions investigated in the May and December 2026 coverage changes (`12570c7`, `d4e5126`, `c7c4ffb`, `c9c45a0`, `1629416`) and the issue records in this directory. The follow-up investigates the five lowest measured rates from the baseline. The current audit starts with the inverse incomplete gamma kernel and follows the next lowest rates that were still open for investigation.
 
-All 995 Debug `DoubleDoubleTest` cases passed at `48546a7` in the baseline. All 1,012 passed in the follow-up on the working tree based on `c9b245f`. Both runs used Coverlet 6.0.4 in single-hit mode. Percentages use covered branch outcomes divided by instrumented branch outcomes. Rows with multiple overloads sum their branch counts. `N/A` denotes zero instrumented branch outcomes.
+The previous Debug run at `0ba5a32` passed 1,012 `DoubleDoubleTest` cases. The current run passed 1,028. Both used Coverlet 6.0.4 in single-hit mode. Percentages use covered branch outcomes divided by instrumented branch outcomes. Rows with multiple overloads sum their branch counts. `N/A` denotes zero instrumented branch outcomes.
 
 | Function | Coverage | Note | Date |
 | --- | ---: | --- | --- |
@@ -11,7 +11,7 @@ All 995 Debug `DoubleDoubleTest` cases passed at `48546a7` in the baseline. All 
 | `ddouble to float` | N/A | 0/0 instrumented branches. Binary32 conversion. | 2026-12-22 |
 | `ddouble to long` | 100% | 20/20 branches covered. Signed 64-bit integer conversion. | 2026-12-22 |
 | `ddouble.AdjustScale` | 100% | 36/36 branches covered. | 2026-12-22 |
-| `ddouble.Agm` | 92.86% | 26/28 branches covered. Uncovered outcomes at [L37](../DoubleDouble/DDouble/DDouble_agm.cs#L37). | 2026-12-22 |
+| `ddouble.Agm` | 100% | 24/24 branches covered. Previously 26/28. Removed a zero check after scaling, which keeps both operands positive because their exponent gap is below 60. Tests cover positive subnormals and both sides of the approximation cutoff. | 2026-12-22 |
 | `ddouble.Atan2` | 100% | 22/22 branches covered. | 2026-12-22 |
 | `ddouble.Atan2Pi` | 100% | 22/22 branches covered. | 2026-12-22 |
 | `ddouble.BarnesG` | 100% | 22/22 branches covered. | 2026-12-22 |
@@ -60,7 +60,7 @@ All 995 Debug `DoubleDoubleTest` cases passed at `48546a7` in the baseline. All 
 | `ddouble.IncompleteBeta` | 100% | 16/16 branches covered. | 2026-12-22 |
 | `ddouble.IncompleteBetaRegularized` | 100% | 30/30 branches covered. | 2026-12-22 |
 | `ddouble.InverseIncompleteBeta` | 100% | 38/38 branches covered. | 2026-12-22 |
-| `ddouble.InverseIncompleteGammaUtil.Kernel` | 91.67% | 22/24 branches covered. Uncovered outcomes in the [iteration bound](../DoubleDouble/DDouble/DDouble_invincompgamma.cs#L130) and the [NaN correction guard](../DoubleDouble/DDouble/DDouble_invincompgamma.cs#L147). | 2026-12-22 |
+| `ddouble.InverseIncompleteGammaUtil.Kernel` | 91.67% | 22/24 branches covered. Uncovered outcomes in the [iteration bound](../DoubleDouble/DDouble/DDouble_invincompgamma.cs#L130) and the [NaN correction guard](../DoubleDouble/DDouble/DDouble_invincompgamma.cs#L147). Shape-one cases exercise the continued-fraction switch, and shape-two cases verify the upper tail down to the least positive subnormal. Neither iteration-limit exhaustion nor a NaN correction was observed on these valid inputs. | 2026-12-22 |
 | `ddouble.InverseIncompleteGammaUtil.SmallShapeUpper` | 100% | 16/16 branches covered. | 2026-12-22 |
 | `ddouble.InverseLowerIncompleteGamma` | 100% | 16/16 branches covered. The shared inverse solver is listed under InverseIncompleteGammaUtil. | 2026-12-22 |
 | `ddouble.InverseUpperIncompleteGamma` | 100% | 16/16 branches covered. The shared inverse solver is listed under InverseIncompleteGammaUtil. | 2026-12-22 |
@@ -88,17 +88,17 @@ All 995 Debug `DoubleDoubleTest` cases passed at `48546a7` in the baseline. All 
 | `ddouble.LowerIncompleteGammaRegularized` | 100% | 16/16 branches covered. | 2026-12-22 |
 | `ddouble.MathieuA` | 100% | 12/12 branches covered. | 2026-12-22 |
 | `ddouble.MathieuB` | 100% | 14/14 branches covered. | 2026-12-22 |
-| `ddouble.MathieuC` | 91.67% | 11/12 branches covered. Uncovered outcomes at [L88](../DoubleDouble/DDouble/DDouble_mathieu.cs#L88). | 2026-12-22 |
-| `ddouble.MathieuS` | 92.86% | 13/14 branches covered. Uncovered outcomes at [L128](../DoubleDouble/DDouble/DDouble_mathieu.cs#L128). | 2026-12-22 |
-| `ddouble.MathieuUtil.GenerateCCoef` | 92.86% | 26/28 branches covered. Uncovered outcomes at [L435](../DoubleDouble/DDouble/DDouble_mathieu.cs#L435), [L444](../DoubleDouble/DDouble/DDouble_mathieu.cs#L444). | 2026-12-22 |
-| `ddouble.MathieuUtil.GenerateCCoefZeroShifted` | 89.29% | 25/28 branches covered. Uncovered outcomes at [L547](../DoubleDouble/DDouble/DDouble_mathieu.cs#L547), [L556](../DoubleDouble/DDouble/DDouble_mathieu.cs#L556). Previously 23/26. The first-order series uses an ILogB cutoff. | 2026-12-22 |
-| `ddouble.MathieuUtil.GenerateSCoef` | 92.31% | 24/26 branches covered. Uncovered outcomes at [L607](../DoubleDouble/DDouble/DDouble_mathieu.cs#L607), [L616](../DoubleDouble/DDouble/DDouble_mathieu.cs#L616). | 2026-12-22 |
-| `ddouble.MathieuUtil.GenerateSCoefZeroShifted` | 87.5% | 21/24 branches covered. Uncovered outcomes at [L709](../DoubleDouble/DDouble/DDouble_mathieu.cs#L709), [L718](../DoubleDouble/DDouble/DDouble_mathieu.cs#L718). Previously 19/22. The first-order series uses an ILogB cutoff. | 2026-12-22 |
+| `ddouble.MathieuC` | 100% | 12/12 branches covered. Previously 11/12. The empty-coefficient path returns NaN when the default count exceeds the array limit. | 2026-12-22 |
+| `ddouble.MathieuS` | 100% | 14/14 branches covered. Previously 13/14. The empty-coefficient path returns NaN when the default count exceeds the array limit. The origin retains its signed zero. | 2026-12-22 |
+| `ddouble.MathieuUtil.GenerateCCoef` | 93.33% | 28/30 branches covered. Uncovered outcomes at [L447](../DoubleDouble/DDouble/DDouble_mathieu.cs#L447), [L456](../DoubleDouble/DDouble/DDouble_mathieu.cs#L456). Previously 26/28. Added the oversized-count path before allocating the coefficient array. | 2026-12-22 |
+| `ddouble.MathieuUtil.GenerateCCoefZeroShifted` | 89.29% | 25/28 branches covered. Uncovered outcomes at [L559](../DoubleDouble/DDouble/DDouble_mathieu.cs#L559), [L568](../DoubleDouble/DDouble/DDouble_mathieu.cs#L568). Previously 23/26. The first-order series uses an ILogB cutoff. | 2026-12-22 |
+| `ddouble.MathieuUtil.GenerateSCoef` | 92.86% | 26/28 branches covered. Uncovered outcomes at [L621](../DoubleDouble/DDouble/DDouble_mathieu.cs#L621), [L630](../DoubleDouble/DDouble/DDouble_mathieu.cs#L630). Previously 24/26. Added the oversized-count path before allocating the coefficient array. | 2026-12-22 |
+| `ddouble.MathieuUtil.GenerateSCoefZeroShifted` | 87.5% | 21/24 branches covered. Uncovered outcomes at [L723](../DoubleDouble/DDouble/DDouble_mathieu.cs#L723), [L732](../DoubleDouble/DDouble/DDouble_mathieu.cs#L732). Previously 19/22. The first-order series uses an ILogB cutoff. | 2026-12-22 |
 | `ddouble.MaxMagnitude` | 100% | 8/8 branches covered. | 2026-12-22 |
 | `ddouble.MaxMagnitudeNumber` | 100% | 4/4 branches covered. | 2026-12-22 |
 | `ddouble.MinMagnitude` | 100% | 8/8 branches covered. | 2026-12-22 |
 | `ddouble.MinMagnitudeNumber` | 100% | 4/4 branches covered. | 2026-12-22 |
-| `ddouble.Multiply` | 92.86% | 13/14 branches covered. Uncovered outcomes at [L520](../DoubleDouble/DDouble/DDouble_arithmetic.cs#L520). | 2026-12-22 |
+| `ddouble.Multiply` | 100% | 14/14 branches covered. Previously 13/14. The overflow midpoint regression checks both the compensated product and quad-double multiplication for both signs, including the neighboring true-overflow case. | 2026-12-22 |
 | `ddouble.operator /` | 100% | 30/30 branches covered. Includes the double/ddouble, ddouble/double, and ddouble/ddouble overloads. | 2026-12-22 |
 | `ddouble.operator + (unary)` | N/A | 0/0 instrumented branches. | 2026-12-22 |
 | `ddouble.OwenT` | 100% | 18/18 branches covered. | 2026-12-22 |

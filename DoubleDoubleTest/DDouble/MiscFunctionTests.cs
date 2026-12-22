@@ -368,6 +368,26 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void AgmRoundsTheMeanOfPositiveSubnormalsTest() {
+            ddouble small = double.Epsilon, large = 3d * double.Epsilon;
+            // AGM(1, 3) = pi / K(1/4), which lies between 1.5 and 2.5.
+            Assert.AreEqual(2d * small, ddouble.Agm(small, large));
+            Assert.AreEqual(2d * small, ddouble.Agm(large, small));
+        }
+
+        [TestMethod]
+        [DataRow(59)]
+        [DataRow(60)]
+        [DataRow(61)]
+        public void AgmAtTheApproximationCutoffWithSubnormalOperandTest(int gap) {
+            ddouble small = double.Epsilon, large = double.ScaleB(1d, gap - 1074);
+            ddouble limiting_mean = ddouble.Pi / (2d * (gap + 2) * ddouble.Ln2);
+
+            // The omitted correction to the logarithmic approximation is of order 2^(-2 * gap).
+            PrecisionAssert.AlmostEqual(limiting_mean, ddouble.Ldexp(ddouble.Agm(large, small), 1074 - gap), 2e-15);
+        }
+
+        [TestMethod]
         public void LdexpTest() {
             PrecisionAssert.AreEqual(4, ddouble.Ldexp(2, 1));
             PrecisionAssert.AreEqual(4, ddouble.Ldexp(2, 1L));

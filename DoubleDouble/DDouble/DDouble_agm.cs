@@ -34,10 +34,6 @@
 
             (a, b) = (ScaleB(a, -a_exp), ScaleB(b, -a_exp));
 
-            if (IsZero(a) || IsZero(b)) {
-                return 0d;
-            }
-
             for (int i = 0; i < 16; i++) {
                 (a, b) = (Ldexp(a + b, -1), GeometricMean(a, b));
 

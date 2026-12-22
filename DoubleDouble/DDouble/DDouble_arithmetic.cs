@@ -569,14 +569,39 @@ namespace DoubleDouble {
             (double middle, double middle_error) = TwoSum(head_error, tail);
             (double sum, double sum_error) = TwoSum(head, middle);
             if (!double.IsFinite(sum)) {
-                return (sum, Zero);
+                return RenormalizeOverflow(head, middle, middle_error, tail_error, sum);
             }
 
             (double residual, double residual_error) = TwoSum(middle_error, tail_error);
             (double low, double low_error) = TwoSum(sum_error, residual);
             (double hi, double lo) = TwoSum(sum, low);
 
-            return double.IsFinite(hi) ? (new ddouble((hi, lo)), (ddouble)low_error + residual_error) : (hi, Zero);
+            return double.IsFinite(hi)
+                ? (new ddouble((hi, lo)), (ddouble)low_error + residual_error)
+                : RenormalizeOverflow(sum, low, low_error, residual_error, hi);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static (ddouble hi, ddouble lo) RenormalizeOverflow(double head, double tail, double error, double tail_error, double overflow) {
+            if (!double.IsInfinity(overflow) || !double.IsFinite(tail)) {
+                return (overflow, Zero);
+            }
+
+            double anchor = double.CopySign(double.MaxValue, overflow);
+            double half_ulp = double.ScaleB(1d, 970);
+            double midpoint = double.CopySign(half_ulp, overflow);
+
+            // Compare the excess over MaxValue with the overflow midpoint while retaining both errors.
+            (double excess, double excess_error) = TwoSum(head - anchor, tail);
+            ddouble correction = new ddouble(TwoSum(error, tail_error)) + excess_error;
+            ddouble distance = ((excess - midpoint) + correction) * double.CopySign(1d, overflow);
+            if (!(distance < 0d)) {
+                return (overflow, Zero);
+            }
+
+            double max_tail = double.BitDecrement(half_ulp);
+            double upper_tail = double.Clamp(excess, -max_tail, max_tail);
+            return (new ddouble((anchor, upper_tail)), (excess - upper_tail) + correction);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
