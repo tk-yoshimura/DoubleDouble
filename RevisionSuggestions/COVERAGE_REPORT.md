@@ -1,8 +1,8 @@
 # Branch coverage report
 
-The table covers functions investigated in the May and December 2026 coverage changes (`12570c7`, `d4e5126`, `c7c4ffb`, `c9c45a0`, `1629416`) and the issue records in this directory.
+The table covers functions investigated in the May and December 2026 coverage changes (`12570c7`, `d4e5126`, `c7c4ffb`, `c9c45a0`, `1629416`) and the issue records in this directory. The follow-up investigates the five lowest measured rates from the baseline.
 
-All 995 Debug `DoubleDoubleTest` tests passed at `48546a7` with Coverlet 6.0.4 in single-hit mode. Percentages use covered branch outcomes divided by instrumented branch outcomes. Rows with multiple overloads sum their branch counts. `N/A` indicates that Coverlet reported zero branch outcomes for the row.
+All 995 Debug `DoubleDoubleTest` cases passed at `48546a7` in the baseline. All 1,012 passed in the follow-up on the working tree based on `c9b245f`. Both runs used Coverlet 6.0.4 in single-hit mode. Percentages use covered branch outcomes divided by instrumented branch outcomes. Rows with multiple overloads sum their branch counts. `N/A` denotes zero instrumented branch outcomes.
 
 | Function | Coverage | Note | Date |
 | --- | ---: | --- | --- |
@@ -50,7 +50,7 @@ All 995 Debug `DoubleDoubleTest` tests passed at `48546a7` with Coverlet 6.0.4 i
 | `ddouble.FresnelG` | 100% | 10/10 branches covered. | 2026-12-22 |
 | `ddouble.FresnelS` | 100% | 10/10 branches covered. | 2026-12-22 |
 | `ddouble.Frexp` | 100% | 14/14 branches covered. | 2026-12-22 |
-| `ddouble.Gamma` | 78.26% | 36/46 branches covered. Examples of uncovered outcomes at [L38](../DoubleDouble/DDouble/DDouble_gamma.cs#L38), [L50](../DoubleDouble/DDouble/DDouble_gamma.cs#L50). | 2026-12-22 |
+| `ddouble.Gamma` | 78.26% | 36/46 branches covered. Examples of uncovered outcomes at [L38](../DoubleDouble/DDouble/DDouble_gamma.cs#L38), [L50](../DoubleDouble/DDouble/DDouble_gamma.cs#L50). Negative half-integer regressions verify both reflection paths and signed underflow. All ten uncovered outcomes belong to Debug assertions. | 2026-12-22 |
 | `ddouble.GegenbauerC` | 100% | 12/12 branches covered. | 2026-12-22 |
 | `ddouble.GeometricMean` | 100% | 20/20 branches covered. | 2026-12-22 |
 | `ddouble.GetHashCode` | N/A | 0/0 instrumented branches. | 2026-12-22 |
@@ -90,10 +90,10 @@ All 995 Debug `DoubleDoubleTest` tests passed at `48546a7` with Coverlet 6.0.4 i
 | `ddouble.MathieuB` | 100% | 14/14 branches covered. | 2026-12-22 |
 | `ddouble.MathieuC` | 91.67% | 11/12 branches covered. Uncovered outcomes at [L88](../DoubleDouble/DDouble/DDouble_mathieu.cs#L88). | 2026-12-22 |
 | `ddouble.MathieuS` | 92.86% | 13/14 branches covered. Uncovered outcomes at [L128](../DoubleDouble/DDouble/DDouble_mathieu.cs#L128). | 2026-12-22 |
-| `ddouble.MathieuUtil.GenerateCCoef` | 92.86% | 26/28 branches covered. Uncovered outcomes at [L432](../DoubleDouble/DDouble/DDouble_mathieu.cs#L432), [L441](../DoubleDouble/DDouble/DDouble_mathieu.cs#L441). | 2026-12-22 |
-| `ddouble.MathieuUtil.GenerateCCoefZeroShifted` | 88.46% | 23/26 branches covered. Uncovered outcomes at [L544](../DoubleDouble/DDouble/DDouble_mathieu.cs#L544), [L553](../DoubleDouble/DDouble/DDouble_mathieu.cs#L553). | 2026-12-22 |
-| `ddouble.MathieuUtil.GenerateSCoef` | 92.31% | 24/26 branches covered. Uncovered outcomes at [L604](../DoubleDouble/DDouble/DDouble_mathieu.cs#L604), [L613](../DoubleDouble/DDouble/DDouble_mathieu.cs#L613). | 2026-12-22 |
-| `ddouble.MathieuUtil.GenerateSCoefZeroShifted` | 86.36% | 19/22 branches covered. Uncovered outcomes at [L706](../DoubleDouble/DDouble/DDouble_mathieu.cs#L706), [L715](../DoubleDouble/DDouble/DDouble_mathieu.cs#L715). | 2026-12-22 |
+| `ddouble.MathieuUtil.GenerateCCoef` | 92.86% | 26/28 branches covered. Uncovered outcomes at [L435](../DoubleDouble/DDouble/DDouble_mathieu.cs#L435), [L444](../DoubleDouble/DDouble/DDouble_mathieu.cs#L444). | 2026-12-22 |
+| `ddouble.MathieuUtil.GenerateCCoefZeroShifted` | 89.29% | 25/28 branches covered. Uncovered outcomes at [L547](../DoubleDouble/DDouble/DDouble_mathieu.cs#L547), [L556](../DoubleDouble/DDouble/DDouble_mathieu.cs#L556). Previously 23/26. The first-order series uses an ILogB cutoff. | 2026-12-22 |
+| `ddouble.MathieuUtil.GenerateSCoef` | 92.31% | 24/26 branches covered. Uncovered outcomes at [L607](../DoubleDouble/DDouble/DDouble_mathieu.cs#L607), [L616](../DoubleDouble/DDouble/DDouble_mathieu.cs#L616). | 2026-12-22 |
+| `ddouble.MathieuUtil.GenerateSCoefZeroShifted` | 87.5% | 21/24 branches covered. Uncovered outcomes at [L709](../DoubleDouble/DDouble/DDouble_mathieu.cs#L709), [L718](../DoubleDouble/DDouble/DDouble_mathieu.cs#L718). Previously 19/22. The first-order series uses an ILogB cutoff. | 2026-12-22 |
 | `ddouble.MaxMagnitude` | 100% | 8/8 branches covered. | 2026-12-22 |
 | `ddouble.MaxMagnitudeNumber` | 100% | 4/4 branches covered. | 2026-12-22 |
 | `ddouble.MinMagnitude` | 100% | 8/8 branches covered. | 2026-12-22 |
@@ -160,7 +160,7 @@ All 995 Debug `DoubleDoubleTest` tests passed at `48546a7` with Coverlet 6.0.4 i
 | `qdouble.MinMagnitudeNumber` | 100% | 4/4 branches covered. | 2026-12-22 |
 | `qdouble.MinNumber` | 100% | 4/4 branches covered. | 2026-12-22 |
 | `qdouble.operator *` | 100% | 4/4 branches covered. Includes the double and ddouble scalar overloads. | 2026-12-22 |
-| `qdouble.operator %` | 82.5% | 33/40 branches covered. Examples of uncovered outcomes at [L149](../DoubleDouble/QDouble/QDouble_arithmetic.cs#L149), [L166](../DoubleDouble/QDouble/QDouble_arithmetic.cs#L166). | 2026-12-22 |
+| `qdouble.operator %` | 100% | 40/40 branches covered. Previously 33/40. Tests exercise both quotient corrections, signed exact multiples, and the full-scale overflow retry. | 2026-12-22 |
 | `qdouble.operator checked --` | N/A | 0/0 instrumented branches. | 2026-12-22 |
 | `qdouble.operator checked ++` | N/A | 0/0 instrumented branches. | 2026-12-22 |
 | `qdouble.Parse` | 100% | 22/22 branches covered. | 2026-12-22 |
@@ -181,7 +181,7 @@ All 995 Debug `DoubleDoubleTest` tests passed at `48546a7` with Coverlet 6.0.4 i
 | `ResourceUnpack.NumTable` | 100% | 8/8 branches covered. | 2026-12-22 |
 | `ResourceUnpack.NumTableX2` | 100% | 8/8 branches covered. | 2026-12-22 |
 | `ResourceUnpack.NumTableX4` | 100% | 8/8 branches covered. | 2026-12-22 |
-| `UInt128.DivRem` | 90.63% | 58/64 branches covered. Examples of uncovered outcomes at [L182](../DoubleDouble/UInt128/UInt128_arithmetics.cs#L182), [L230](../DoubleDouble/UInt128/UInt128_arithmetics.cs#L230). Includes the scalar divisor checks used by the division and remainder operators. | 2026-12-22 |
+| `UInt128.DivRem` | 91.94% | 57/62 branches covered. Examples of uncovered outcomes at [L230](../DoubleDouble/UInt128/UInt128_arithmetics.cs#L230), [L306](../DoubleDouble/UInt128/UInt128_arithmetics.cs#L306). Includes the scalar divisor checks used by the division and remainder operators. Previously 58/64. Removed a duplicate comparison after the smaller-dividend guard. The five remaining uncovered outcomes belong to Debug assertions. | 2026-12-22 |
 | `UInt128.Equals` | 100% | 4/4 branches covered. | 2026-12-22 |
 | `UInt128.LeftShift` | 100% | 4/4 branches covered. | 2026-12-22 |
 | `UInt128.operator /` | 100% | 10/10 branches covered. Includes the uint/UInt128 and ulong/UInt128 overloads. | 2026-12-22 |

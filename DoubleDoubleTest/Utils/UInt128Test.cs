@@ -666,6 +666,19 @@ namespace DoubleDoubleTest.Utils {
         }
 
         [TestMethod]
+        public void DivRemAtTopBitDivisorBoundaryTest() {
+            UInt128 top_bit = (UInt128)1u << 127;
+            foreach (UInt128 divisor in new[] { top_bit - 1u, top_bit, top_bit + 1u }) {
+                foreach (UInt128 dividend in new[] { divisor - 1u, divisor, divisor + 1u, UInt128.MaxValue }) {
+                    BigInteger expected_quotient = BigInteger.DivRem(dividend, divisor, out BigInteger expected_remainder);
+                    (UInt128 quotient, UInt128 remainder) = UInt128.DivRem(dividend, divisor);
+                    Assert.AreEqual(expected_quotient, (BigInteger)quotient);
+                    Assert.AreEqual(expected_remainder, (BigInteger)remainder);
+                }
+            }
+        }
+
+        [TestMethod]
         public void DivTest() {
             UInt128 v1 = new(~0u, ~0u, ~0u, ~0u), v2 = new(0u, 0u, 0u, 1u);
 

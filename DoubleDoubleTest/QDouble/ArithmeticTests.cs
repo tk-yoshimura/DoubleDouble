@@ -139,6 +139,40 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void RemainderReturnsDividendBelowScalarOrExtendedDivisorTest() {
+            double offset = double.ScaleB(1d, -60);
+            qdouble small = new(0.5d, offset), extended = new(1d, offset);
+            Assert.AreEqual(small, small % (qdouble)1d);
+            Assert.AreEqual(-small, -small % -extended);
+        }
+
+        [TestMethod]
+        public void RemainderCorrectsBothDirectionsOfQuotientRoundingTest() {
+            double offset = double.ScaleB(1d, -60);
+            qdouble above_one = new(1d, offset), below_one = new(1d, -offset);
+            Assert.AreEqual(below_one, (qdouble)2d % above_one);
+            Assert.AreEqual(-below_one, (qdouble)(-2d) % -above_one);
+
+            // The binary64 head of three times this divisor rounds down.
+            double head = 1.5d + double.ScaleB(6d, -52);
+            qdouble divisor = new(head, -offset), exact_multiple = divisor * 3d;
+            Assert.IsTrue(qdouble.IsPlusZero(exact_multiple % divisor));
+            Assert.IsTrue(qdouble.IsMinusZero(-exact_multiple % divisor));
+        }
+
+        [TestMethod]
+        public void RemainderRetainsSubnormalTailWhenTrialProductOverflowsTest() {
+            double head = double.MaxValue / 3d;
+            qdouble dividend = double.MaxValue, divisor = new(head, double.Epsilon);
+            // The exact quotient is two, and the subtraction of the two binary64 heads is exact.
+            qdouble expected = new(double.MaxValue - 2d * head, -2d * double.Epsilon);
+            qdouble positive = dividend % divisor, negative = -dividend % -divisor;
+            Assert.AreEqual(expected.Hi, positive.Hi, $"Expected low word {expected.Hi.Lo:R}, actual {positive.Hi.Lo:R}.");
+            Assert.AreEqual(expected.Lo, positive.Lo);
+            Assert.AreEqual(-expected, negative);
+        }
+
+        [TestMethod]
         public void SpecialValuesTest() {
             qdouble zero = ddouble.Zero, minus_zero = ddouble.MinusZero;
             qdouble one = ddouble.One, infinity = ddouble.PositiveInfinity;

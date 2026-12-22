@@ -179,7 +179,7 @@ namespace DoubleDouble {
                 return DivRem(a, b.lo);
             }
             if (b.e3 >= 0x80000000u) {
-                return (a < b) ? (0u, a) : (1u, a - b);
+                return (1u, a - b);
             }
 
             UInt128 q = Zero, r = a;

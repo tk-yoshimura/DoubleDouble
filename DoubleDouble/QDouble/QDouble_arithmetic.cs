@@ -234,7 +234,9 @@ namespace DoubleDouble {
 
             (ddouble hi, ddouble lo) product = ddouble.Multiply(divisor.hi, quotient);
             if (!ddouble.IsFinite(product.hi)) {
-                return Ldexp(SubtractRemainderProduct(Ldexp(dividend, -1), Ldexp(divisor, -1), quotient), 1);
+                // Reduce the trial quotient to keep the subtraction at full scale.
+                // The caller corrects the remainder by at most one divisor.
+                return SubtractRemainderProduct(dividend, divisor, quotient - 1d);
             }
 
             (ddouble hi, ddouble lo) remainder = Subtract((dividend.hi, dividend.lo), product);

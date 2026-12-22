@@ -147,7 +147,10 @@ namespace DoubleDouble {
 
         internal static class MathieuUtil {
             public const int MaxN = 16;
-            public static readonly double Eps = double.ScaleB(1, -50);
+            private const int EpsExponent = -50;
+            public static readonly double Eps = double.ScaleB(1, EpsExponent);
+            // At this cutoff the first omitted power in the first-order series is at most 2^-112.
+            public const int FirstOrderSeriesLimitExponent = -28;
             public const double NZThreshold = 0.25;
 
             public static double NearZeroLimit(int n) => 128 * int.Max(1, n * n);
@@ -497,7 +500,7 @@ namespace DoubleDouble {
             internal static ReadOnlyCollection<ddouble> GenerateCCoefZeroShifted(int n, ddouble q) {
                 Debug.Assert(q >= 0d, nameof(q));
 
-                if (q < Eps) {
+                if (ILogB(q) < (n == 1 ? FirstOrderSeriesLimitExponent : EpsExponent)) {
                     return QNearZeroCCoef(n, q);
                 }
 
@@ -664,7 +667,7 @@ namespace DoubleDouble {
             internal static ReadOnlyCollection<ddouble> GenerateSCoefZeroShifted(int n, ddouble q) {
                 Debug.Assert(q >= 0d, nameof(q));
 
-                if (q < Eps) {
+                if (ILogB(q) < (n == 1 ? FirstOrderSeriesLimitExponent : EpsExponent)) {
                     return QNearZeroSCoef(n, q);
                 }
 

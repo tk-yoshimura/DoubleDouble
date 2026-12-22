@@ -53,6 +53,31 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(170)]
+        [DataRow(171)]
+        [DataRow(172)]
+        [DataRow(177)]
+        [DataRow(178)]
+        [DataRow(179)]
+        [DataRow(180)]
+        public void GammaAtNegativeHalfIntegersAcrossUnderflowTest(int steps) {
+            const int scale = 1000;
+            ddouble scaled = ddouble.Ldexp(ddouble.Sqrt(ddouble.Pi), scale);
+            for (int k = 1; k <= steps; k++) {
+                scaled /= 0.5d - k;
+            }
+
+            ddouble actual = ddouble.Gamma(0.5d - steps);
+            if (steps <= 171) {
+                PrecisionAssert.AlmostEqual(ddouble.Ldexp(scaled, -scale), actual, 8e-29);
+            }
+            else {
+                Assert.AreEqual((ddouble)double.ScaleB(scaled.Hi, -scale), actual);
+            }
+            Assert.AreEqual((steps & 1) != 0, ddouble.IsNegative(actual));
+        }
+
+        [TestMethod]
         [DataRow(-1022)]
         [DataRow(-1024)]
         [DataRow(-1074)]

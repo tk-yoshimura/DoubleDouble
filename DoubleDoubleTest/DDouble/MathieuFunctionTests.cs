@@ -32,6 +32,43 @@ namespace DoubleDoubleTest.DDouble {
             CollectionAssert.AreEqual(sine, ddouble.MathieuUtil.GenerateSCoefZeroShifted(order, 0d));
         }
 
+        [TestMethod]
+        [DataRow(1)]
+        [DataRow(2)]
+        [DataRow(15)]
+        [DataRow(16)]
+        public void MathieuFourierCoefficientsAcrossNearZeroCutoffsTest(int order) {
+            double series_limit = double.ScaleB(1d, ddouble.MathieuUtil.FirstOrderSeriesLimitExponent);
+            foreach (double cutoff in new[] { ddouble.MathieuUtil.Eps, series_limit, ddouble.MathieuUtil.NZThreshold }) {
+                double low_word = double.ScaleB(cutoff, -60);
+                ddouble[] neighbors = [
+                    double.BitDecrement(cutoff), new(cutoff, -low_word), cutoff,
+                    new(cutoff, low_word), double.BitIncrement(cutoff),
+                ];
+                foreach (ddouble q in neighbors) {
+                    ddouble a = ddouble.MathieuA(order, q), b = ddouble.MathieuB(order, q);
+                    var cosine = ddouble.MathieuUtil.GenerateCCoef(order, q, a);
+                    var sine = ddouble.MathieuUtil.GenerateSCoef(order, q, b);
+
+                    AssertFourierSolution(cosine, order & 1, ddouble.Cos, a, q);
+                    AssertFourierSolution(sine, 2 - (order & 1), ddouble.Sin, b, q);
+                }
+            }
+        }
+
+        [TestMethod]
+        [DataRow(1)]
+        [DataRow(-1)]
+        public void MathieuFirstOrderNearZeroMatchesPerturbationTest(int sign) {
+            ddouble q = sign * double.BitIncrement(ddouble.MathieuUtil.Eps);
+            ddouble x = 0.375d;
+            ddouble expected_cosine = ddouble.Cos(x) - q * ddouble.Cos(3d * x) / 8d;
+            ddouble expected_sine = ddouble.Sin(x) - q * ddouble.Sin(3d * x) / 8d;
+
+            PrecisionAssert.AreEqual(expected_cosine, ddouble.MathieuC(1, q, x), 1e-29);
+            PrecisionAssert.AreEqual(expected_sine, ddouble.MathieuS(1, q, x), 1e-29);
+        }
+
         private static void AssertFourierSolution(IReadOnlyList<ddouble> coefficients, int first_frequency,
                                                   Func<ddouble, ddouble> wave, ddouble eigenvalue, ddouble q) {
             ddouble x = 0.375d, value = 0d, second_derivative = 0d, norm = 0d;

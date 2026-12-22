@@ -293,10 +293,8 @@ namespace DoubleDouble {
                 }
 
                 public static class SmallArgument {
-                    private static readonly double SquareUnderflowThreshold = double.ScaleB(1d, -537);
-                    private static readonly double SubnormalFirstOrderThreshold = double.ScaleB(1d, -1021);
 
-                    public static bool UseLeadingTerms(ddouble x) => x > 0d && x <= SquareUnderflowThreshold;
+                    public static bool UseLeadingTerms(ddouble x) => x > 0d && ILogB(x) <= -537;
 
                     public static ddouble BesselJ(ddouble nu, ddouble x) => FirstKind(nu, x, modified: false, scale: false);
 
@@ -306,10 +304,9 @@ namespace DoubleDouble {
                     }
 
                     private static ddouble FirstKind(ddouble nu, ddouble x, bool modified, bool scale) {
-                        if (Abs(nu) == 1d && x < SubnormalFirstOrderThreshold) {
+                        if (ILogB(x) < -1021 && Abs(nu) == 1d) {
                             // The first correction at a midpoint raises unscaled I1 and lowers J1 and scaled I1.
-                            long units = (long)double.ScaleB(x.Hi, BinaryRounding.UnitExponent)
-                                       + (long)double.ScaleB(x.Lo, BinaryRounding.UnitExponent);
+                            long units = (long)ScaleB(x, BinaryRounding.UnitExponent);
                             long half_units = units / 2 + (modified && !scale ? (units & 1L) : 0L);
                             ddouble value = double.ScaleB(half_units, -BinaryRounding.UnitExponent);
                             return !modified && nu < 0d ? -value : value;
