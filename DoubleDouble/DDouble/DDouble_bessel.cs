@@ -1967,49 +1967,6 @@ namespace DoubleDouble {
                         }
                     }
 
-                    private class BesselIPsiTable {
-                        private readonly ddouble alpha;
-                        private readonly List<ddouble> table = [];
-
-                        private ddouble g;
-
-                        public BesselIPsiTable(ddouble alpha) {
-                            Debug.Assert(alpha > -1d && alpha < 1d, nameof(alpha));
-
-                            this.alpha = alpha;
-
-                            ddouble psi0 = Gamma(1d + alpha);
-                            ddouble psi1 = Ldexp(psi0, 1) * (1d + alpha);
-
-                            this.g = Ldexp(psi0, 1);
-
-                            table.Add(psi0);
-                            table.Add(psi1);
-                        }
-
-                        public ddouble this[int k] => Value(k);
-
-                        private ddouble Value(int k) {
-                            Debug.Assert(k >= 0);
-
-                            if (k < table.Count) {
-                                return table[k];
-                            }
-
-                            lock (table) {
-                                for (int i = table.Count; i <= k; i++) {
-                                    g = g * (Ldexp(alpha, 1) + i - 1d) / i;
-
-                                    ddouble phi = g * (alpha + i);
-
-                                    table.Add(phi);
-                                }
-
-                                return table[k];
-                            }
-                        }
-                    }
-
                     private class BesselYEtaTable {
                         private readonly ddouble alpha;
                         private readonly List<ddouble> table = [];

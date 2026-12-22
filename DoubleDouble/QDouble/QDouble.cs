@@ -18,24 +18,7 @@ namespace DoubleDouble {
                 return;
             }
 
-            (ddouble sum, ddouble error) = ddouble.TwoSum(hi, lo);
-            if (ddouble.IsInfinity(sum) && ddouble.IsFinite(lo)) {
-                bool negative = ddouble.IsNegative(sum);
-                (ddouble a, ddouble b) = negative ? (-hi, -lo) : (hi, lo);
-                if (a.Hi < b.Hi) {
-                    (a, b) = (b, a);
-                }
-
-                // Subtract MaxValue before summing to retain the low words at the overflow midpoint.
-                (ddouble excess, ddouble residual) = ddouble.TwoSum(a - double.MaxValue, b);
-                if ((excess - double.ScaleB(1d, 970)) + residual < 0d) {
-                    ddouble upper = new ddouble((double.MaxValue, excess.Hi));
-                    ddouble lower = (ddouble)excess.Lo + residual;
-                    (sum, error) = negative ? (-upper, -lower) : (upper, lower);
-                }
-            }
-
-            (this.hi, this.lo) = (sum, error);
+            (this.hi, this.lo) = ddouble.TwoSum(hi, lo);
         }
 
         private qdouble((ddouble hi, ddouble lo) parts) {

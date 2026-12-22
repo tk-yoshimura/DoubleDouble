@@ -89,6 +89,39 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(1)]
+        [DataRow(2)]
+        public void LogGammaRoundsSubnormalValuesNearItsZerosTest(int center) {
+            // DLMF 5.7.3 and the gamma recurrence give slopes -gamma and 1 - gamma.
+            double slope = center - 1d - (double)ddouble.EulerGamma;
+            foreach (int offset in new[] { -3, -2, -1, 1, 2, 3 }) {
+                double expected = double.Round(slope * offset) * double.Epsilon;
+                ddouble result = ddouble.LogGamma(new ddouble(center, offset * double.Epsilon));
+                Assert.AreEqual(BitConverter.DoubleToInt64Bits(expected), BitConverter.DoubleToInt64Bits(result.Hi));
+                Assert.AreEqual(0d, result.Lo);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(3)]
+        [DataRow(16)]
+        public void LogGammaMatchesFactorialAndSlopeAcrossApproximationBoundariesTest(int center) {
+            BigInteger factorial = BigInteger.One;
+            ddouble harmonic = 0d;
+            for (int k = 1; k < center; k++) {
+                factorial *= k;
+                harmonic += 1d / (ddouble)k;
+            }
+
+            ddouble at_center = ddouble.Log(factorial), slope = harmonic - ddouble.EulerGamma;
+            double step = double.ScaleB(1d, -90);
+            foreach (double offset in new[] { -step, 0d, step }) {
+                ddouble expected = at_center + offset * slope;
+                PrecisionAssert.AlmostEqual(expected, ddouble.LogGamma(new ddouble(center, offset)), 8e-31);
+            }
+        }
+
+        [TestMethod]
         [DataRow(-1024)]
         [DataRow(-1050)]
         [DataRow(-1074)]

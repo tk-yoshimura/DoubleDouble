@@ -7,6 +7,81 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class ClausenFunctionTests {
         [TestMethod]
+        // High-precision values from integrating the power series for -log(2 sin(theta/2)).
+        // https://dlmf.nist.gov/25.12.E9
+        [DataRow(0.24999999999999997d, "0.981872151050203333401523776021859262926190029693094324")]
+        [DataRow(0.25d, "0.981872151050203356717924543060195667130790971660730461")]
+        [DataRow(0.25000000000000006d, "0.981872151050203403350726077136840941675751791274920721")]
+        [DataRow(0.49999999999999994d, "0.915965594177219075494758903895737060160970947955410122")]
+        [DataRow(0.5d, "0.915965594177219015054603514932384110774149374281672134")]
+        [DataRow(0.5000000000000001d, "0.915965594177218894174292737005632592400533473224856040")]
+        [DataRow(0.7499999999999999d, "0.523889353961594063336536631674039380454914241515247185")]
+        [DataRow(0.75d, "0.523889353961593849190622785594003611743716284519894394")]
+        [DataRow(0.7500000000000001d, "0.523889353961593635044708939513942648023159994371380147")]
+        [DataRow(0.9999999999999999d, "0.000000000000000241760621555853442210613934797169613310")]
+        [DataRow(1d, "0")]
+        [DataRow(1.0000000000000002d, "-0.00000000000000048352124311170688442122786959432861894")]
+        public void ClausenAcrossPadeBoundariesTest(double x, string expected) {
+            if (x == 1d) {
+                PrecisionAssert.IsPlusZero(ddouble.Clausen(x, normalized: true));
+                PrecisionAssert.IsMinusZero(ddouble.Clausen(-x, normalized: true));
+            }
+            else {
+                ddouble y = ddouble.Parse(expected);
+                PrecisionAssert.AlmostEqual(y, ddouble.Clausen(x, normalized: true), 3e-31d);
+                PrecisionAssert.AlmostEqual(-y, ddouble.Clausen(-x, normalized: true), 3e-31d);
+            }
+        }
+
+        [TestMethod]
+        // The expected units round theta * (1 - log(theta)) on the 2^-1074 grid.
+        [DataRow(1L, 745L, 2338L)]
+        [DataRow(2L, 1489L, 4672L)]
+        [DataRow(3L, 2233L, 7004L)]
+        [DataRow(4L, 2976L, 9336L)]
+        [DataRow(5L, 3719L, 11666L)]
+        [DataRow(7L, 5204L, 16325L)]
+        [DataRow(16L, 11883L, 37273L)]
+        [DataRow(256L, 189413L, 594138L)]
+        [DataRow(123456789012L, 88876655357409L, 278770262982596L)]
+        public void ClausenRoundsSubnormalResultsTest(long input_units, long radians_units, long normalized_units) {
+            double x = double.ScaleB(input_units, -1074);
+            ddouble radians = double.ScaleB(radians_units, -1074);
+            ddouble normalized = double.ScaleB(normalized_units, -1074);
+
+            Assert.AreEqual(normalized, ddouble.Clausen(x, normalized: true));
+            Assert.AreEqual(-normalized, ddouble.Clausen(-x, normalized: true));
+            Assert.AreEqual(radians, ddouble.Clausen(x));
+            Assert.AreEqual(-radians, ddouble.Clausen(-x));
+        }
+
+        [TestMethod]
+        public void ClausenRoundsNormalResultsFromSubnormalInputsTest() {
+            double x = double.BitDecrement(double.ScaleB(1d, -1022));
+            ddouble radians = ddouble.Ldexp(3194837446159868343UL, -1074);
+            ddouble normalized = ddouble.Ldexp(10020681667520716911UL, -1074);
+
+            Assert.AreEqual(radians, ddouble.Clausen(x));
+            Assert.AreEqual(normalized, ddouble.Clausen(x, normalized: true));
+        }
+
+        [TestMethod]
+        public void ClausenAcrossTinyArgumentCutoffTest() {
+            double cutoff = double.ScaleB(1d, ddouble.NormalMinExponent);
+            ddouble log_pi = ddouble.Parse("1.144729885849400174143427351353058711647");
+
+            foreach (double x in new[] { double.BitDecrement(cutoff), cutoff, double.BitIncrement(cutoff) }) {
+                ddouble scaled = double.ScaleB(x, -ddouble.NormalMinExponent);
+                ddouble factor = 1d - ddouble.NormalMinExponent * ddouble.Ln2 - ddouble.Log1p(scaled - 1d);
+                ddouble expected_radians = scaled * factor;
+                ddouble expected_normalized = scaled * (factor - log_pi) * ddouble.Pi;
+
+                PrecisionAssert.AlmostEqual(expected_radians, ddouble.Ldexp(ddouble.Clausen(x), -ddouble.NormalMinExponent), 3e-31d);
+                PrecisionAssert.AlmostEqual(expected_normalized, ddouble.Ldexp(ddouble.Clausen(x, normalized: true), -ddouble.NormalMinExponent), 3e-31d);
+            }
+        }
+
+        [TestMethod]
         public void ClausenTest() {
             ddouble[] expecteds = {
                 0,

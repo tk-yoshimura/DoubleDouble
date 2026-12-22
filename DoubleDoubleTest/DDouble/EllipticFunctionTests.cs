@@ -7,6 +7,23 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class EllipticFunctionTests {
         [TestMethod]
+        public void EllipticThetaAtZeroAndWithCachedNomeTest() {
+            Assert.AreEqual(ddouble.One, ddouble.EllipticThetaUtil.Q0(0d));
+            for (int order = 1; order <= 4; order++) {
+                Assert.AreEqual(order <= 2 ? ddouble.Zero : ddouble.One, ddouble.EllipticTheta(order, 0d, 0d));
+            }
+
+            // High-precision product and Fourier-series values. The sparse nome gets its own cache entry.
+            // https://dlmf.nist.gov/20.5.E3
+            ddouble q = new(0.3125d, double.ScaleB(1d, -96));
+            ddouble product = ddouble.EllipticThetaUtil.Q0(q);
+            PrecisionAssert.AlmostEqual(ddouble.Parse("8.9281597332267620964865822215854996480565458056505367e-1"), product, 2e-31d);
+            Assert.AreEqual(product, ddouble.EllipticThetaUtil.Q0(q));
+            PrecisionAssert.AlmostEqual(ddouble.Parse("1.6441303462910682581208133497382915819336513591741125e0"), ddouble.EllipticTheta(3, 0d, q), 2e-31d);
+            PrecisionAssert.AlmostEqual(ddouble.Parse("3.9401665945240624661041543232364763545855603521684733e-1"), ddouble.EllipticTheta(4, 0d, q), 2e-31d);
+        }
+
+        [TestMethod]
         public void EllipticKTest() {
             ddouble[] expecteds = {
                 "1.311028777146059905232419794945559706841",

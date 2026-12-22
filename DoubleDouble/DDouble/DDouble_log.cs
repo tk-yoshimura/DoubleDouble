@@ -17,7 +17,8 @@ namespace DoubleDouble {
 
             (int n, ddouble v) = Frexp(x);
 
-            int index = (int)double.Truncate(Ldexp(v - 1d, Log2Level).hi);
+            double table_position = Ldexp(v - 1d, Log2Level).hi;
+            int index = table_position >= Log2TableN - 0.5d ? Log2TableN : (int)table_position;
             ddouble v_offset = 1d + Ldexp(index, -Log2Level);
 
             ddouble u = v / v_offset;

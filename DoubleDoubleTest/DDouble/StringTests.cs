@@ -517,6 +517,25 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(double.Epsilon, int.MinValue, "4.9406564584124654417656879286822E-324")]
+        [DataRow(2.225073858507201e-308, int.MinValue, "2.2250738585072008890245868760859E-308")]
+        [DataRow(2.2250738585072014e-308, int.MinValue, "2.2250738585072013830902327173324E-308")]
+        [DataRow(double.MaxValue, 969, "1.7976931348623157580412819756850E308")]
+        [DataRow(1e308, 970, "1.0000000000000001107710791061764E308")]
+        public void ToStringRoundsAtBinaryExponentExtremesTest(double head, int tail_exponent, string expected) {
+            // Reference strings come from rounding the exact sum of the binary words as a rational.
+            ddouble value = new(head, double.ScaleB(1d, tail_exponent));
+            Span<char> buffer = stackalloc char[48];
+            foreach (int sign in new[] { 1, -1 }) {
+                ddouble signed = sign > 0 ? value : -value;
+                string text = sign > 0 ? expected : "-" + expected;
+                Assert.AreEqual(text, signed.ToString("E31"));
+                Assert.IsTrue(signed.TryFormat(buffer, out int written, "E31", null));
+                Assert.AreEqual(text, buffer[..written].ToString());
+            }
+        }
+
+        [TestMethod]
         public void ToStringWithLongExponentSignTest() {
             CultureInfo original = CultureInfo.CurrentCulture;
             CultureInfo custom = (CultureInfo)CultureInfo.InvariantCulture.Clone();

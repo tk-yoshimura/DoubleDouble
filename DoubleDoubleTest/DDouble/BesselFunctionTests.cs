@@ -7,6 +7,18 @@ using System.Linq;
 namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class BesselFunctionTests {
+        [TestMethod]
+        // High-precision values from the integer-order Y0 series.
+        // https://dlmf.nist.gov/10.8.E2
+        [DataRow(38.87499999999999d, "0.048327712566666634978316406306409235277028187171001011")]
+        [DataRow(38.875d, "0.048327712566667472532241800611325834994834377217257680")]
+        [DataRow(38.87500000000001d, "0.048327712566668310086167194913649423775933763586819349")]
+        public void BesselY0AcrossHankelBoundaryTest(double x, string expected) {
+            ddouble y = ddouble.Parse(expected);
+            PrecisionAssert.AlmostEqual(y, ddouble.BesselY(0, x), 5e-30d);
+            PrecisionAssert.AlmostEqual(y, ddouble.BesselY(ddouble.Zero, x), 5e-30d);
+        }
+
         private const string Y0AtEight = "0.2235214893875662205273234004986203592748149307";
         private const string Y1AtEight = "-0.1580604617312474942555552661874835503273440495";
 
@@ -470,6 +482,19 @@ namespace DoubleDoubleTest.DDouble {
 
             PrecisionAssert.AlmostEqual(leading, ddouble.BesselK(order, x), 4e-29);
             PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(order, double.ScaleB(1d, -64)));
+        }
+
+        [TestMethod]
+        public void BesselKNearOrderTwoAtOverflowBoundaryTest() {
+            const double order = 2.0625d;
+            ddouble x = double.ScaleB(1d, -495);
+            // Gamma(nu) * (x/2)^(-nu) / 2 = Gamma(nu) * 2^1022 at this x.
+            ddouble expected = ddouble.Ldexp(ddouble.Gamma(order), 1022);
+
+            PrecisionAssert.AlmostEqual(expected, ddouble.BesselK(order, x), 4e-29d);
+            PrecisionAssert.AlmostEqual(expected, ddouble.BesselK(-order, x, scale: true), 4e-29d);
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(order, x / 2d));
+            PrecisionAssert.IsPositiveInfinity(ddouble.BesselK(-order, x / 2d, scale: true));
         }
 
         [TestMethod]

@@ -102,6 +102,33 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void RemainderReducesLargeLowComponentsWithScalarDivisorTest() {
+            const double divisor = 3d;
+            double head = double.ScaleB(1d, 80);
+
+            // 2^80 mod 3 is 1. Each delta is preserved exactly in the low word.
+            foreach (double component in new[] { double.BitDecrement(divisor), divisor, double.BitIncrement(divisor) }) {
+                qdouble dividend = new(head, component);
+                qdouble expected = new(1d, component - divisor);
+                Assert.AreEqual(expected, dividend % (qdouble)divisor);
+                Assert.AreEqual(-expected, -dividend % (qdouble)(-divisor));
+            }
+
+            double multiple = divisor * head, tail = double.ScaleB(1d, -120);
+            qdouble opposite_sign = new(multiple, -0.25d);
+            qdouble exact_multiple = new(multiple, divisor);
+            qdouble just_below = new(new ddouble(head, 2d), -tail);
+            qdouble below_divisor = new(divisor, -tail);
+
+            Assert.AreEqual((qdouble)2.75d, opposite_sign % (qdouble)divisor);
+            Assert.AreEqual((qdouble)(-2.75d), -opposite_sign % (qdouble)divisor);
+            Assert.IsTrue(qdouble.IsPlusZero(exact_multiple % (qdouble)divisor));
+            Assert.IsTrue(qdouble.IsMinusZero(-exact_multiple % (qdouble)divisor));
+            Assert.AreEqual(below_divisor, just_below % (qdouble)divisor);
+            Assert.AreEqual(-below_divisor, -just_below % (qdouble)divisor);
+        }
+
+        [TestMethod]
         public void RemainderWithZeroAndNonFiniteOperandsTest() {
             qdouble finite = new qdouble(-7.25d, double.ScaleB(1d, -150));
 

@@ -14,6 +14,9 @@ namespace DoubleDouble {
             }
 
             if (!normalized) {
+                if (x.hi < Epsilon.hi) {
+                    return ClausenUtil.LeadingTerm(x, normalized: false);
+                }
                 x *= RcpPi;
             }
 
@@ -41,12 +44,12 @@ namespace DoubleDouble {
             private static ddouble NearZero(ddouble x) {
                 Debug.Assert(x >= 0d && x <= 0.25d, nameof(x));
 
+                if (x.hi < Epsilon.hi) {
+                    return LeadingTerm(x, normalized: true);
+                }
+
                 ddouble x2 = x * x;
                 ddouble c = -Log(x * PiDivE * (1d - Ldexp(x2, -2)));
-
-                if (!IsFinite(c)) {
-                    return 0d;
-                }
 
                 ddouble s = NearZeroTable[0];
                 for (int i = 1; i < NearZeroTable.Count; i++) {
@@ -57,6 +60,19 @@ namespace DoubleDouble {
                 ddouble y = (s + c) * x * Pi;
 
                 return y;
+            }
+
+            public static ddouble LeadingTerm(ddouble x, bool normalized) {
+                if (IsZero(x)) {
+                    return 0d;
+                }
+
+                ddouble log_x = Log(x);
+                ddouble factor = normalized ? (-log_x - LogPiDivE) * Pi : 1d - log_x;
+
+                // Round in units of the smallest subnormal before restoring the exponent.
+                ddouble units = Ldexp(x, BinaryRounding.UnitExponent) * factor;
+                return Ldexp(Round(units), -BinaryRounding.UnitExponent);
             }
 
             private static ddouble PadeApprox(ddouble x) {
@@ -92,6 +108,7 @@ namespace DoubleDouble {
                 public static readonly ReadOnlyCollection<ddouble> NearZeroTable;
                 public static readonly ReadOnlyCollection<ReadOnlyCollection<(ddouble c, ddouble d)>> PadeTables;
                 public static readonly ddouble PiDivE = (+1, 0, 0x93EEDFB138EDEF7EuL, 0xE1DC499E64F8915AuL);
+                public static readonly ddouble LogPiDivE = (+1, -3, 0x94341239E86F42F5uL, 0x7E55B1AA10FD2661uL);
 
                 static Clausen() {
                     Dictionary<string, ReadOnlyCollection<ddouble>> nearzero_tables =

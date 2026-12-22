@@ -511,6 +511,40 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(-106)]
+        [DataRow(-105)]
+        [DataRow(-104)]
+        [DataRow(-100)]
+        [DataRow(-60)]
+        public void CarlsonRGMatchesRepeatedArgumentFormulaAcrossSmallInputCutoffTest(int exponent) {
+            ddouble small = double.ScaleB(1d, exponent), root = ddouble.Sqrt(small);
+            // DLMF 19.21.10 and the elementary RC integral give this formula with two unit arguments.
+            ddouble expected = (root + ddouble.Acos(root) / ddouble.Sqrt(1d - small)) / 2d;
+            foreach (int scale in new[] { -500, 0, 500 }) {
+                ddouble large_scaled = double.ScaleB(1d, scale), small_scaled = double.ScaleB(1d, scale + exponent);
+                ddouble scaled_expected = ddouble.Ldexp(expected, scale / 2);
+                PrecisionAssert.AlmostEqual(scaled_expected, ddouble.CarlsonRG(large_scaled, large_scaled, small_scaled), 1e-30);
+                PrecisionAssert.AlmostEqual(scaled_expected, ddouble.CarlsonRG(small_scaled, large_scaled, large_scaled), 1e-30);
+                PrecisionAssert.AlmostEqual(scaled_expected, ddouble.CarlsonRG(large_scaled, small_scaled, large_scaled), 1e-30);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(-113)]
+        [DataRow(-112)]
+        [DataRow(-111)]
+        [DataRow(-105)]
+        public void CarlsonRGWithTwoSmallArgumentsRetainsLogarithmicCorrectionTest(int exponent) {
+            ddouble small = double.ScaleB(1d, exponent);
+            ddouble rc = ddouble.Acosh(ddouble.Rcp(ddouble.Sqrt(small))) / ddouble.Sqrt(1d - small);
+            // With two equal arguments, DLMF 19.21.10 reduces to (1 + small * RC(1, small)) / 2.
+            ddouble expected = (1d + small * rc) / 2d;
+
+            PrecisionAssert.AlmostEqual(expected, ddouble.CarlsonRG(small, small, 1d), 1e-31);
+            PrecisionAssert.AlmostEqual(expected, ddouble.CarlsonRG(1d, small, small), 1e-31);
+        }
+
+        [TestMethod]
         public void CarlsonRGTest() {
             PrecisionAssert.AreEqual(0, ddouble.CarlsonRG(0, 0, 0));
             PrecisionAssert.AlmostEqual(0.5, ddouble.CarlsonRG(0, 0, 1), 1e-31);

@@ -131,10 +131,6 @@ namespace DoubleDouble {
         }
 
         private static (qdouble sin, qdouble cos) SinCosCorrection(qdouble x) {
-            if (IsZero(x)) {
-                return (x, One);
-            }
-
             qdouble z = x * x;
             // Diagonal [4/4] Pade approximants to sin(x)/x and cos(x), in x^2.
             qdouble sp = 15605159573203200d + z * (-2303682236856000d + z * (83284044283440d + z * (-1066023933480d + z * 4585922449d)));

@@ -7,6 +7,19 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class TiFunctionTests {
         [TestMethod]
+        public void TiAtKernelEndpointsTest() {
+            foreach (double x in new[] { double.BitDecrement(1d), 1d, double.BitIncrement(1d) }) {
+                // Ti(1) is Catalan's constant and its derivative there is pi/4.
+                ddouble expected = ddouble.CatalanG + ddouble.Ldexp(ddouble.Pi * (x - 1d), -2);
+                PrecisionAssert.AlmostEqual(expected, ddouble.Ti(x), 1e-31d);
+                PrecisionAssert.AlmostEqual(-expected, ddouble.Ti(-x), 1e-31d);
+            }
+
+            Assert.AreEqual(ddouble.Epsilon, ddouble.Ti(ddouble.Epsilon));
+            Assert.IsTrue(ddouble.IsMinusZero(ddouble.Ti(ddouble.MinusZero)));
+        }
+
+        [TestMethod]
         public void TiTest() {
             ddouble[] expecteds = {
                 "0",

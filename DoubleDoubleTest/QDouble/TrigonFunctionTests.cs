@@ -213,6 +213,15 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void SinPiHalfRoundsSubnormalCorrectionTest() {
+            // Multiplication by pi/2 is sufficient on either side of the zero table point.
+            Assert.IsTrue(qdouble.IsPlusZero(qdouble.SinPiHalf(qdouble.Zero)));
+            Assert.AreEqual((qdouble)(2d * double.Epsilon), qdouble.SinPiHalf(double.Epsilon));
+            Assert.AreEqual((qdouble)(-2d * double.Epsilon), qdouble.SinPiHalf(-double.Epsilon));
+            Assert.AreEqual((qdouble)(3d * double.Epsilon), qdouble.SinPiHalf(2d * double.Epsilon));
+        }
+
+        [TestMethod]
         public void SpecialValuesTest() {
             foreach (Func<qdouble, qdouble> fn in new Func<qdouble, qdouble>[] {
                 qdouble.SinPi, qdouble.CosPi, qdouble.TanPi, qdouble.Sin, qdouble.Cos, qdouble.Tan,

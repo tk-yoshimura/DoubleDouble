@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace DoubleDouble {
     public sealed partial class qdouble {
         public static qdouble Floor(qdouble x) {
@@ -30,7 +32,20 @@ namespace DoubleDouble {
                 return x;
             }
 
-            int shift = ILogB(x) - keep_bits;
+            int exponent = ILogB(x);
+            if (keep_bits >= 1023) {
+                // Scaling the leading word up to the integer grid can overflow.
+                int unit_shift = exponent + binary_unit_exponent - keep_bits;
+                if (unit_shift <= 0) {
+                    return x;
+                }
+
+                BigInteger units = x.BinaryUnits();
+                BigInteger rounded = BinaryRounding.Round(BigInteger.Abs(units), BigInteger.One << unit_shift);
+                return FromRational(rounded, BigInteger.One, units.Sign < 0, unit_shift - binary_unit_exponent);
+            }
+
+            int shift = exponent - keep_bits;
             return Ldexp(Round(Ldexp(x, -shift)), shift);
         }
     }

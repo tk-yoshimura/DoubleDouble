@@ -271,48 +271,33 @@ namespace DoubleDouble {
                 return PositiveInfinity;
             }
 
-            int scale;
-            (scale, (x, y, z)) = AdjustScale(exp: 0, (x, y, z));
-            ddouble kappa = Pow2(-Ldexp(scale, -1));
-
-            if (x <= Eps && y <= Eps && z <= Eps) {
+            if (x > y) {
+                (x, y) = (y, x);
+            }
+            if (y > z) {
+                (y, z) = (z, y);
+                if (x > y) {
+                    (x, y) = (y, x);
+                }
+            }
+            if (IsZero(z)) {
                 return 0d;
             }
 
-            if (Max(x, y) <= RGLimitEps) {
+            int scale = -ILogB(z);
+            (x, y, z) = (Ldexp(x, scale), Ldexp(y, scale), Ldexp(z, scale));
+            ddouble kappa = Pow2(-Ldexp(scale, -1));
+
+            if (y <= RGLimitEps) {
                 return Ldexp(kappa * Sqrt(z), -1);
             }
-            if (Max(y, z) <= RGLimitEps) {
-                return Ldexp(kappa * Sqrt(x), -1);
-            }
-            if (Max(z, x) <= RGLimitEps) {
-                return Ldexp(kappa * Sqrt(y), -1);
-            }
-
             if (x <= RGLimitEps) {
-                return kappa * CarlsonRG(y, z);
-            }
-            if (y <= RGLimitEps) {
-                return kappa * CarlsonRG(z, x);
-            }
-            if (z <= RGLimitEps) {
-                return kappa * CarlsonRG(x, y);
+                return kappa * (Sqrt(z) * Ldexp(EllipticE(1d - y / z), -1));
             }
 
-            ddouble v = Ldexp(z * CarlsonRF(x, y, z) - (x - z) * (y - z) * Rcp3 * CarlsonRD(x, y, z) + Sqrt(x * y / z), -1);
-            v *= kappa;
-
-            if (IsNaN(v)) {
-                // pinf1 - pinf2, pinf1 >> pinf2
-                return PositiveInfinity;
-            }
-
-            return v;
-        }
-
-        private static ddouble CarlsonRG(ddouble a, ddouble b) {
-            return (a < b) ? Sqrt(b) * Ldexp(EllipticE(1d - a / b), -1)
-                           : Sqrt(a) * Ldexp(EllipticE(1d - b / a), -1);
+            // DLMF 19.21.10 with the middle argument in RD makes all terms nonnegative.
+            ddouble v = y * CarlsonRF(x, z, y) + (y - x) * (z - y) * Rcp3 * CarlsonRD(x, z, y) + Sqrt(x * z / y);
+            return Ldexp(v, -1) * kappa;
         }
 
         internal static partial class Consts {
@@ -320,7 +305,8 @@ namespace DoubleDouble {
                 // Leave room for both words of even the smallest scaled square root in RC and RF.
                 public const int RootScaleExponent = 192;
                 public static readonly double Eps = double.ScaleB(1, -1000);
-                public static readonly double RGLimitEps = double.ScaleB(1, -105);
+                // The correction for two small arguments includes a logarithmic factor.
+                public static readonly double RGLimitEps = double.ScaleB(1, -112);
 
                 public static readonly ddouble Rcp3 = Rcp(3d);
                 public static readonly ddouble Rcp5 = Rcp(5d);

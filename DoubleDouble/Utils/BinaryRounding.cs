@@ -22,12 +22,6 @@ namespace DoubleDouble {
             return midpoint > 0 || (midpoint == 0 && (ties_up || !result.IsEven)) ? result + 1 : result;
         }
 
-        internal static double ScaleToSubnormal(BigInteger units, int n) {
-            BigInteger rounded = Round(BigInteger.Abs(units), BigInteger.One << -n);
-            double result = double.ScaleB((double)rounded, -UnitExponent);
-            return units.Sign < 0 ? -result : result;
-        }
-
         internal static (int exponent, BigInteger significand) RoundDecimal(BigInteger magnitude, int digits) {
             int bin_exponent = (int)magnitude.GetBitLength() - 1 - UnitExponent;
             int exponent = FloatSplitter.EstimateDecimalExponent(bin_exponent);

@@ -540,7 +540,7 @@ namespace DoubleDouble {
             (double head, double head_error) = double.Abs(a.hi) >= double.Abs(b)
                 ? TwoSum(a.hi, b) : TwoSum(b, a.hi);
             if (!double.IsFinite(head)) {
-                return (head, Zero);
+                return RenormalizeOverflow(a.hi, b, a.lo, 0d, head);
             }
 
             return RenormalizeSum(head, head_error, a.lo, 0d);
@@ -557,7 +557,7 @@ namespace DoubleDouble {
             (double head, double head_error) = double.Abs(a.hi) >= double.Abs(b.hi)
                 ? TwoSum(a.hi, b.hi) : TwoSum(b.hi, a.hi);
             if (!double.IsFinite(head)) {
-                return (head, Zero);
+                return RenormalizeOverflow(a.hi, b.hi, a.lo, b.lo, head);
             }
 
             (double tail, double tail_error) = TwoSum(a.lo, b.lo);
@@ -583,8 +583,11 @@ namespace DoubleDouble {
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static (ddouble hi, ddouble lo) RenormalizeOverflow(double head, double tail, double error, double tail_error, double overflow) {
-            if (!double.IsInfinity(overflow) || !double.IsFinite(tail)) {
+            if (!double.IsFinite(head) || !double.IsFinite(tail)) {
                 return (overflow, Zero);
+            }
+            if (double.Abs(head) < double.Abs(tail)) {
+                (head, tail) = (tail, head);
             }
 
             double anchor = double.CopySign(double.MaxValue, overflow);
@@ -593,15 +596,17 @@ namespace DoubleDouble {
 
             // Compare the excess over MaxValue with the overflow midpoint while retaining both errors.
             (double excess, double excess_error) = TwoSum(head - anchor, tail);
-            ddouble correction = new ddouble(TwoSum(error, tail_error)) + excess_error;
+            (double low, double low_error) = TwoSum(error, tail_error);
+            ddouble correction = new ddouble((low, low_error)) + excess_error;
             ddouble distance = ((excess - midpoint) + correction) * double.CopySign(1d, overflow);
             if (!(distance < 0d)) {
                 return (overflow, Zero);
             }
 
             double max_tail = double.BitDecrement(half_ulp);
-            double upper_tail = double.Clamp(excess, -max_tail, max_tail);
-            return (new ddouble((anchor, upper_tail)), (excess - upper_tail) + correction);
+            (ddouble compensated_excess, ddouble residual) = RenormalizeSum(excess, excess_error, low, low_error);
+            double upper_tail = double.Clamp(compensated_excess.hi, -max_tail, max_tail);
+            return (new ddouble((anchor, upper_tail)), (compensated_excess - upper_tail) + residual);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -581,6 +581,54 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        [DataRow(1d)]
+        [DataRow(-1d)]
+        public void TwoSumRetainsFiniteExpansionWhenHeadsOverflowTest(double sign) {
+            double head = sign * double.MaxValue, quarter_ulp = sign * double.ScaleB(1d, 969);
+            ddouble a = new(head, -quarter_ulp), expected = new(head, quarter_ulp);
+            double b = 2d * quarter_ulp;
+
+            Assert.AreEqual((expected, ddouble.Zero), ddouble.TwoSum(a, b));
+            Assert.AreEqual((expected, ddouble.Zero), ddouble.TwoSum((ddouble)b, a));
+            Assert.AreEqual((qdouble)expected, new qdouble(a, b));
+            Assert.AreEqual((qdouble)expected, (qdouble)a + b);
+            Assert.AreEqual((qdouble)expected, (qdouble)b + (qdouble)a);
+        }
+
+        [TestMethod]
+        [DataRow(1d)]
+        [DataRow(-1d)]
+        public void TwoSumRoundsFullExpansionAtOverflowMidpointTest(double sign) {
+            double head = sign * double.MaxValue, quarter_ulp = sign * double.ScaleB(1d, 969);
+            double offset = sign * double.ScaleB(1d, 900);
+            ddouble a = new(head, -quarter_ulp);
+            double midpoint_head = 3d * quarter_ulp;
+            ddouble below = new(midpoint_head, -offset), above = new(midpoint_head, offset);
+            ddouble expected_hi = new(head, sign * double.BitDecrement(double.ScaleB(1d, 970)));
+            ddouble expected_lo = sign * double.ScaleB(1d, 917) - offset;
+            ddouble overflow = sign * double.PositiveInfinity;
+
+            Assert.AreEqual((expected_hi, expected_lo), ddouble.TwoSum(a, below));
+            Assert.AreEqual((overflow, ddouble.Zero), ddouble.TwoSum(a, (ddouble)midpoint_head));
+            Assert.AreEqual((overflow, ddouble.Zero), ddouble.TwoSum(a, above));
+            qdouble finite = new(a, below);
+            Assert.AreEqual(expected_hi, finite.Hi);
+            Assert.AreEqual(expected_lo, finite.Lo);
+            Assert.AreEqual((qdouble)overflow, new qdouble(a, midpoint_head));
+            Assert.AreEqual((qdouble)overflow, new qdouble(a, above));
+        }
+
+        [TestMethod]
+        public void TwoSumPreservesNonfiniteOperandResultsTest() {
+            Assert.AreEqual((ddouble.PositiveInfinity, ddouble.Zero), ddouble.TwoSum(ddouble.PositiveInfinity, 1d));
+            Assert.AreEqual((ddouble.NegativeInfinity, ddouble.Zero), ddouble.TwoSum(1d, ddouble.NegativeInfinity));
+
+            (ddouble result, ddouble residual) = ddouble.TwoSum(ddouble.PositiveInfinity, ddouble.NegativeInfinity);
+            Assert.IsTrue(ddouble.IsNaN(result));
+            Assert.AreEqual(ddouble.Zero, residual);
+        }
+
+        [TestMethod]
         public void FusedMultiplyAddTest() {
             Assert.AreEqual((ddouble)10d, ddouble.FusedMultiplyAdd(2d, 3d, 4d));
 

@@ -7,6 +7,52 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class LogFunctionTests {
         [TestMethod]
+        // High-precision logarithmic series values at table points, midpoints, and binary64 neighbors.
+        // https://dlmf.nist.gov/4.6
+        [DataRow(0.9999999999999999d, "-1.6017132519074589319059001861487614599744964764398686e-16")]
+        [DataRow(1d, "0")]
+        [DataRow(1.0000000000000002d, "3.2034265038149173303341210378292903643301691067167879e-16")]
+        [DataRow(1.0002441406249998d, "3.5217748030070697333814512959680538909082284993366307e-4")]
+        [DataRow(1.000244140625d, "3.5217748030102723779896099252817449886703043021271339e-4")]
+        [DataRow(1.0002441406250002d, "3.5217748030134750225977685538844797030343061828839690e-4")]
+        [DataRow(1.0004882812499998d, "7.0426901124632307222852394206651569808065397785593319e-4")]
+        [DataRow(1.00048828125d, "7.0426901124664325853793404222019644566688720872493345e-4")]
+        [DataRow(1.0004882812500002d, "7.0426901124696344484734414230281624840472767891213348e-4")]
+        [DataRow(1.9997558593749998d, "9.9982387901572581575185050965109008821588202232563162e-1")]
+        [DataRow(1.999755859375d, "9.9982387901572597594273025114667756547211601625357523e-1")]
+        [DataRow(1.9997558593750002d, "9.9982387901572613613360999264224725579679131960247531e-1")]
+        [DataRow(1.9999999999999998d, "9.9999999999999983982867480925410680940998138512385400e-1")]
+        [DataRow(2d, "1.0000000000000000000000000000000000000000000000000000e0")]
+        [DataRow(2.0000000000000004d, "1.0000000000000003203426503814917330334121037829290364e0")]
+        public void Log2AcrossTableBoundariesTest(double x, string expected) {
+            if (x == 1d) {
+                PrecisionAssert.IsPlusZero(ddouble.Log2(x));
+            }
+            else {
+                PrecisionAssert.AlmostEqual(ddouble.Parse(expected), ddouble.Log2(x), 4e-31d);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(0.9998779296874999d, "-1.7612098427418424814949034890991178411797767436838e-4")]
+        [DataRow(0.9998779296875d, "-1.7612098427402405726974885332243452788398374642477e-4")]
+        [DataRow(0.9998779296875001d, "-1.7612098427386386639000735775274420320868039752469e-4")]
+        public void Log2AcrossFinalTableMidpointBelowOneTest(double x, string expected) {
+            PrecisionAssert.AlmostEqual(ddouble.Parse(expected), ddouble.Log2(x), 4e-31d, 4e-32d);
+        }
+
+        [TestMethod]
+        public void Log2RetainsSparseOffsetsAtOneTest() {
+            double delta = double.ScaleB(1d, -100);
+            ddouble below = new(1d, -delta), above = new(1d, delta);
+
+            Assert.AreEqual(ddouble.Zero, ddouble.Consts.Log.Log2Table[0]);
+            Assert.AreEqual(ddouble.One, ddouble.Consts.Log.Log2Table[^1]);
+            PrecisionAssert.AlmostEqual(ddouble.Parse("-1.1380857159135323136872512111528085915501175969360597e-30"), ddouble.Log2(below), 4e-31d);
+            PrecisionAssert.AlmostEqual(ddouble.Parse("1.1380857159135323136872512111519108002220429445545503e-30"), ddouble.Log2(above), 4e-31d);
+        }
+
+        [TestMethod]
         public void Log2Test() {
             for (decimal d = 0.01m; d <= +10m; d += 0.01m) {
                 if (d == 0) {

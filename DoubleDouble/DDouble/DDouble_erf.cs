@@ -368,6 +368,22 @@ namespace DoubleDouble {
             public static ddouble ErfcxGt16(ddouble x) {
                 Debug.Assert(x >= 16d, nameof(x));
 
+                if (ILogB(x) >= 55) {
+                    if (IsPositiveInfinity(x)) {
+                        return PlusZero;
+                    }
+
+                    // The first omitted relative term is smaller than 2^-110.
+                    (int exponent, ddouble mantissa) = Frexp(x);
+                    ddouble leading = RcpSqrtPi / mantissa;
+                    if (exponent < -NormalMinExponent) {
+                        return Ldexp(leading, -exponent);
+                    }
+
+                    ddouble units = Ldexp(leading, BinaryRounding.UnitExponent - exponent);
+                    return Ldexp(Round(units), -BinaryRounding.UnitExponent);
+                }
+
                 ddouble f = 1d, w = x * x;
 
                 const int n = 5;
@@ -380,9 +396,7 @@ namespace DoubleDouble {
                     f = w + k * (c0 + c1) / (d0 + d1);
                 }
 
-                ddouble y = x * RcpSqrtPi / f;
-
-                return IsNaN(y) ? PlusZero : y;
+                return x * RcpSqrtPi / f;
             }
         }
 
