@@ -8,6 +8,11 @@ Use this guide when expanding condition coverage, documenting a suspected defect
 2. Exercise both outcomes of each relevant condition where reachable. For short-circuit expressions, include cases where later operands are evaluated and where they are skipped. Choose inputs immediately below, at, and above numerical cutoffs when those inputs can affect the result.
 3. Derive expected results from the API contract or an independent reference, such as a closed form, an exact calculation, or a higher-precision reference. Set tolerances that reflect the output format and the numerical regime. Check sign, signed zero, NaN, infinity, and exception behavior where they distinguish outcomes.
 4. Run the focused tests. Record the coverage change and any remaining reachable outcomes that lack a test. Explain an unreachable outcome when it affects how the coverage result should be read.
+5. Record the measured branch coverage for each investigated function in `RevisionSuggestions/COVERAGE_REPORT.md`. Use a Markdown table in English. Include the `%` sign and use the measurement date in `YYYY-MM-DD` format. Note any remaining uncovered or unreachable outcomes that affect interpretation.
+
+   | Function | Coverage | Note | Date |
+   | --- | --- | --- | --- |
+   | `<FUNCTION>` | `<percentage>` | `<note>` | `<Date>` |
 
 ## Mark a suspected defect
 
@@ -65,6 +70,8 @@ Open. <Current findings or remaining work.>
 ```
 
 ## Resolve the issue
+
+Preserve overall execution speed when fixing edge cases. If an edge case produces an unexpected result, handle it with a targeted conditional branch or return `NaN` or infinity as appropriate for the input.
 
 1. Confirm the expected result and reproduce the reported case. Add a regression assertion that reproduces the failure on the prior implementation when practical. Include neighboring inputs and dependent entry points where the fix changes their behavior.
 2. Implement the fix. Run the focused regression tests and the full solution test suite. Rebuild referenced libraries before running tests against their updated binaries.
