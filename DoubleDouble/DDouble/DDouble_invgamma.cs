@@ -52,7 +52,7 @@ namespace DoubleDouble {
                     return y;
                 }
             }
-            else if (x >= XMin) {
+            else {
                 ddouble u = Max(0d, x - HalfSqrtPi);
 
                 foreach ((double umin, double umax, ReadOnlyCollection<(ddouble c, ddouble d)> table) in SingularPadeTables) {

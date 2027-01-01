@@ -8,6 +8,23 @@ namespace DoubleDoubleTest.DDouble {
     [TestClass]
     public class BesselFunctionTests {
         [TestMethod]
+        // High-precision integer-order series at the dispatch cutoffs and in the recurrence interval.
+        // https://dlmf.nist.gov/10.8.E1
+        [DataRow(2, 6.234919999999999d, "1.667868350720466848106739424234509843177624404886232405e-1")]
+        [DataRow(2, 6.23492d, "1.667868350720464334122116450967357022163494611864508329e-1")]
+        [DataRow(2, 6.234920000000001d, "1.667868350720461820137493477699381989636309391183832300e-1")]
+        [DataRow(3, 38.87499999999999d, "1.122786278858659638880871293389272563897738673724182544e-1")]
+        [DataRow(3, 38.875d, "1.122786278858655158438398950417114138862092859298948390e-1")]
+        [DataRow(3, 38.87500000000001d, "1.122786278858650677995926607389425993497522502872603510e-1")]
+        [DataRow(3, 8d, "2.654215932105844720994915766473792689901857794515573165e-2")]
+        public void BesselYNonUnitIntegerOrdersAcrossRecurrenceBoundariesTest(int order, double x, string expected) {
+            ddouble y = ddouble.Parse(expected), reflected = (order & 1) == 0 ? y : -y;
+            PrecisionAssert.AlmostEqual(y, ddouble.BesselY(order, x), 5e-30d);
+            PrecisionAssert.AlmostEqual(y, ddouble.BesselY((ddouble)order, x), 5e-30d);
+            PrecisionAssert.AlmostEqual(reflected, ddouble.BesselY(-order, x), 5e-30d);
+        }
+
+        [TestMethod]
         // High-precision values from the integer-order Y0 series.
         // https://dlmf.nist.gov/10.8.E2
         [DataRow(38.87499999999999d, "0.048327712566666634978316406306409235277028187171001011")]

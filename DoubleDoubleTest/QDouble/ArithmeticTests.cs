@@ -166,6 +166,28 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void RemainderRetainsThirdWordOfDivisorAcrossQuotientChunksTest() {
+            double middle = double.ScaleB(1d, -60), tail = double.ScaleB(1d, -130);
+            qdouble divisor = new(new ddouble(1.75d, middle), tail);
+            Assert.IsFalse(ddouble.IsZero(divisor.Lo));
+
+            // Six has quotient three. Each term in the residual is exact.
+            qdouble expected = new(new ddouble(0.75d, -3d * middle), -3d * tail);
+            Assert.AreEqual(expected, (qdouble)6d % divisor);
+            Assert.AreEqual(-expected, (qdouble)(-6d) % -divisor);
+
+            qdouble single = new(new ddouble(0.5d, -middle), -tail);
+            Assert.AreEqual(single, (qdouble)2.25d % divisor);
+            Assert.AreEqual(-single, (qdouble)(-2.25d) % -divisor);
+
+            // The dividend is 2^70 times the divisor plus one quarter.
+            qdouble large = new(new ddouble(double.ScaleB(1.75d, 70), double.ScaleB(middle, 70)),
+                new ddouble(0.25d, double.ScaleB(tail, 70)));
+            Assert.AreEqual((qdouble)0.25d, large % divisor);
+            Assert.AreEqual((qdouble)(-0.25d), -large % -divisor);
+        }
+
+        [TestMethod]
         public void RemainderReturnsDividendBelowScalarOrExtendedDivisorTest() {
             double offset = double.ScaleB(1d, -60);
             qdouble small = new(0.5d, offset), extended = new(1d, offset);

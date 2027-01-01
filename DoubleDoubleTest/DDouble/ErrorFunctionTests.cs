@@ -602,6 +602,72 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        // High-precision roots of the complementary error function series.
+        // https://dlmf.nist.gov/7.6.E1
+        [DataRow(1, 0.9999999999999999d, "0.476936276204469935142282497196650329112466880808")]
+        [DataRow(1, 1d, "0.476936276204469873381418353643130559808969749059")]
+        [DataRow(1, 1.0000000000000002d, "0.476936276204469749859690066536101936568785941018")]
+        [DataRow(4, 0.9999999999999999d, "1.317150334986130783740622055836752885224738622710")]
+        [DataRow(4, 1d, "1.317150334986130748883929792084448799602611094978")]
+        [DataRow(4, 1.0000000000000002d, "1.317150334986130679170545264579850230297331155885")]
+        [DataRow(16, 0.9999999999999999d, "3.058179581850916107473892328334176247350679120786")]
+        [DataRow(16, 1d, "3.058179581850916090167839193871882202373379584746")]
+        [DataRow(16, 1.0000000000000002d, "3.058179581850916055555732924947299607957857536462")]
+        [DataRow(64, 0.9999999999999999d, "6.473770310421291878465039757346813691938178228032")]
+        [DataRow(64, 1d, "6.473770310421291869989101611323483720900484512210")]
+        [DataRow(64, 1.0000000000000002d, "6.473770310421291853037225319276826569338382049827")]
+        [DataRow(256, 0.9999999999999999d, "13.201897749998271551827857520275118698730768716093")]
+        [DataRow(256, 1d, "13.201897749998271547635032044165970874276125412215")]
+        [DataRow(256, 1.0000000000000002d, "13.201897749998271539249381091947676617886020501871")]
+        [DataRow(1074, 1d, "27.213293210812948815313823864674589232728155139499")]
+        [DataRow(1074, 2d, "27.200563366536256377742961468194225811415238819206")]
+        [DataRow(1074, 3d, "27.193114126203969563702769411390178786026775888028")]
+        public void InverseErfcAcrossPadeCutoffsAndSubnormalTailTest(int exponent, double fraction, string expected) {
+            ddouble probability = double.ScaleB(fraction, -exponent);
+            ddouble quantile = ddouble.Parse(expected);
+
+            PrecisionAssert.AlmostEqual(quantile, ddouble.InverseErfc(probability), 6e-31d);
+            PrecisionAssert.AlmostEqual(-quantile, ddouble.InverseErfc(2d - probability), 6e-31d);
+        }
+
+        [TestMethod]
+        // At these inputs the cubic term is below the binary64 subnormal grid.
+        [DataRow(1L, 1L)]
+        [DataRow(1125899906842630L, 997802812808691L)]
+        [DataRow(1125899906842631L, 997802812808692L)]
+        [DataRow(1125899906842632L, 997802812808692L)]
+        [DataRow(2251799813685247L, 1995605625617370L)]
+        [DataRow(2251799813685248L, 1995605625617371L)]
+        [DataRow(2251799813685249L, 1995605625617372L)]
+        [DataRow(4503599627370475L, 3991211251234723L)]
+        [DataRow(4503599627370476L, 3991211251234724L)]
+        [DataRow(4503599627370477L, 3991211251234724L)]
+        public void InverseErfRoundsSubnormalResultsTest(long input_units, long expected_units) {
+            double x = double.ScaleB(input_units, -1074);
+            ddouble expected = double.ScaleB(expected_units, -1074);
+
+            Assert.AreEqual(expected, ddouble.InverseErf(x));
+            Assert.AreEqual(-expected, ddouble.InverseErf(-x));
+            Assert.AreEqual(expected, ddouble.InverseErfc(new ddouble(1d, -x)));
+            Assert.AreEqual(-expected, ddouble.InverseErfc(new ddouble(1d, x)));
+        }
+
+        [TestMethod]
+        public void InverseErfAcrossTinyArgumentCutoffTest() {
+            const int exponent = ddouble.NormalMinExponent;
+            double cutoff = double.ScaleB(1d, exponent);
+            ddouble slope = "0.8862269254527580136490837416705725913988";
+
+            foreach (double x in new[] { double.BitDecrement(cutoff), cutoff, double.BitIncrement(cutoff) }) {
+                ddouble expected = double.ScaleB(x, -exponent) * slope;
+                PrecisionAssert.AlmostEqual(expected, ddouble.Ldexp(ddouble.InverseErf(x), -exponent), 3e-31d);
+            }
+
+            PrecisionAssert.IsPlusZero(ddouble.InverseErf(ddouble.Zero));
+            PrecisionAssert.IsMinusZero(ddouble.InverseErf(ddouble.MinusZero));
+        }
+
+        [TestMethod]
         public void InverseErfcTest() {
             for (ddouble v = 1; v >= double.ScaleB(1, -968); v /= 2) {
                 ddouble y = ddouble.InverseErfc(v);

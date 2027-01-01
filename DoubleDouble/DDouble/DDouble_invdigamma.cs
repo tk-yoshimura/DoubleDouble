@@ -43,7 +43,7 @@ namespace DoubleDouble {
                         return y;
                     }
                 }
-                else if (x < 64d) {
+                else if (x < 40d) {
                     foreach ((double xmin, double xmax, ReadOnlyCollection<(ddouble c, ddouble d)> table) in PadePlusLargeTables) {
                         if (x >= xmax) {
                             continue;
@@ -69,9 +69,8 @@ namespace DoubleDouble {
                     }
                 }
                 else {
-                    ddouble y = Exp(x);
-
-                    return y;
+                    // The next relative correction is of order exp(-2x) / 24.
+                    return Exp(x) + 0.5d;
                 }
             }
             else {

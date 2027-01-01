@@ -125,6 +125,13 @@ namespace DoubleDouble {
                 return Log(Gamma(x));
             }
 
+            if ((x.hi == 1d || x.hi == 2d) && x.lo != 0d && double.Abs(x.lo) < Epsilon.hi) {
+                // Only the linear term contributes at these offsets from a zero.
+                ddouble slope = (x.hi - 1d) - EulerGamma;
+                ddouble units = double.ScaleB(x.lo, BinaryRounding.UnitExponent) * slope;
+                return Ldexp(Round(units), -BinaryRounding.UnitExponent);
+            }
+
             if (x < 1d) {
                 ddouble v = 1d - x;
 

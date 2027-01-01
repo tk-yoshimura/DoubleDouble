@@ -60,11 +60,16 @@ namespace DoubleDouble {
 
         internal static class InverseErfUtil {
             public static ddouble InverseErfNearZero(ddouble x) {
+                ReadOnlyCollection<ddouble> table = CoefTable;
+                if (x.hi < Epsilon.hi) {
+                    // Only the linear term contributes at this scale. Round before scaling back.
+                    ddouble units = Ldexp(x, BinaryRounding.UnitExponent) * table[^1];
+                    return Ldexp(Round(units), -BinaryRounding.UnitExponent);
+                }
+
                 ddouble w = x * x;
 
                 Debug.Assert(w >= 0d, nameof(w));
-
-                ReadOnlyCollection<ddouble> table = CoefTable;
 
                 ddouble s = table[0];
                 for (int i = 1; i < table.Count; i++) {

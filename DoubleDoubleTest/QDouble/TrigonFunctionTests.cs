@@ -301,6 +301,18 @@ namespace DoubleDoubleTest.QDouble {
         }
 
         [TestMethod]
+        public void RadianReductionCarriesBetweenProductWordsTest() {
+            // This significand requires a carry when multiplying the fixed-point reciprocal.
+            double significand = BitConverter.UInt64BitsToDouble(0x3FF7D467E1BB985AuL);
+            foreach (int exponent in new[] { 0, 512 }) {
+                double x = double.ScaleB(significand, exponent);
+                AssertBothSigns(double.BitDecrement(x), pi_scaled: false);
+                AssertBothSigns(x, pi_scaled: false);
+                AssertBothSigns(double.BitIncrement(x), pi_scaled: false);
+            }
+        }
+
+        [TestMethod]
         public void RadianReductionAcrossWordBoundaryTest() {
             // The shift is a multiple of 64 at exponent 948.
             for (int exponent = 947; exponent <= 949; exponent++) {

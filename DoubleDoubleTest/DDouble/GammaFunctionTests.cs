@@ -103,6 +103,52 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        // The linear coefficients at one and two are -gamma and 1 - gamma.
+        // https://dlmf.nist.gov/5.7.E3
+        [DataRow(4503599627370399L, 2599548253362900L, 1904051374007499L)]
+        [DataRow(4503599627370425L, 2599548253362915L, 1904051374007510L)]
+        [DataRow(4503599627370495L, 2599548253362956L, 1904051374007539L)]
+        [DataRow(4503599627370493L, 2599548253362955L, 1904051374007538L)]
+        public void LogGammaRoundsSubnormalOffsetsNearBinary64NormalBoundaryTest(long input_units, long units_at_one, long units_at_two) {
+            double offset = double.ScaleB(input_units, -1074);
+            ddouble magnitude_at_one = double.ScaleB(units_at_one, -1074);
+            ddouble magnitude_at_two = double.ScaleB(units_at_two, -1074);
+
+            Assert.AreEqual((-magnitude_at_one, magnitude_at_one, magnitude_at_two, -magnitude_at_two),
+                (ddouble.LogGamma(new ddouble(1d, offset)), ddouble.LogGamma(new ddouble(1d, -offset)),
+                 ddouble.LogGamma(new ddouble(2d, offset)), ddouble.LogGamma(new ddouble(2d, -offset))));
+        }
+
+        [TestMethod]
+        public void LogGammaAcrossTinyOffsetCutoffTest() {
+            const int exponent = ddouble.NormalMinExponent;
+            double cutoff = double.ScaleB(1d, exponent);
+
+            foreach (int center in new[] { 1, 2 }) {
+                ddouble slope = (center - 1d) - ddouble.EulerGamma;
+                foreach (double magnitude in new[] { double.BitDecrement(cutoff), cutoff, double.BitIncrement(cutoff) }) {
+                    ddouble expected = double.ScaleB(magnitude, -exponent) * slope;
+                    PrecisionAssert.AlmostEqual(expected, ddouble.Ldexp(ddouble.LogGamma(new ddouble(center, magnitude)), -exponent), 3e-31d);
+                    PrecisionAssert.AlmostEqual(-expected, ddouble.Ldexp(ddouble.LogGamma(new ddouble(center, -magnitude)), -exponent), 3e-31d);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void LogGammaAcrossNearOnePadeBoundaryTest() {
+            const double center = 1.5d;
+            ddouble log_gamma = ddouble.Ldexp(ddouble.Log(ddouble.Pi), -1) - ddouble.Ln2;
+            ddouble slope = 2d - ddouble.EulerGamma - 2d * ddouble.Ln2;
+            ddouble half_curvature = ddouble.Ldexp(ddouble.Pi * ddouble.Pi, -2) - 2d;
+
+            foreach (double x in new[] { double.BitDecrement(center), center, double.BitIncrement(center) }) {
+                double delta = x - center;
+                ddouble expected = log_gamma + delta * (slope + delta * half_curvature);
+                PrecisionAssert.AlmostEqual(expected, ddouble.LogGamma(x), 6e-31d);
+            }
+        }
+
+        [TestMethod]
         [DataRow(3)]
         [DataRow(16)]
         public void LogGammaMatchesFactorialAndSlopeAcrossApproximationBoundariesTest(int center) {
@@ -375,6 +421,35 @@ namespace DoubleDoubleTest.DDouble {
         }
 
         [TestMethod]
+        public void InverseGammaAcrossLowerDomainAndUnityTest() {
+            ddouble minimum = ddouble.Ldexp(ddouble.Sqrt(ddouble.Pi), -1);
+            ddouble step = ddouble.Ldexp(1d, -84);
+            ddouble slope = minimum * (2d - ddouble.EulerGamma - 2d * ddouble.Ln2);
+
+            PrecisionAssert.IsNaN(ddouble.InverseGamma(minimum - step));
+            Assert.AreEqual((ddouble)1.5d, ddouble.InverseGamma(minimum));
+            PrecisionAssert.AlmostEqual(1.5d + step / slope, ddouble.InverseGamma(minimum + step), 5e-31d);
+
+            foreach (ddouble offset in new[] { -step, step }) {
+                ddouble expected = 2d + offset / (1d - ddouble.EulerGamma);
+                PrecisionAssert.AlmostEqual(expected, ddouble.InverseGamma(1d + offset), 5e-31d);
+            }
+        }
+
+        [TestMethod]
+        public void InverseGammaAtLargestFiniteArgumentsTest() {
+            // Independent inverses of log gamma from the Stirling expansion.
+            // https://dlmf.nist.gov/5.11.E1
+            foreach ((ddouble x, ddouble expected) in new (ddouble, ddouble)[] {
+                (double.BitDecrement(double.MaxValue), "1.716243769563027207692651341671687582426884361988717200e2"),
+                (double.MaxValue, "1.716243769563027207908547564764695936798501584282053794e2"),
+                (ddouble.MaxValue, "1.716243769563027208016495676311200093009190095443993607e2"),
+            }) {
+                PrecisionAssert.AlmostEqual(expected, ddouble.InverseGamma(x), 6e-31d);
+            }
+        }
+
+        [TestMethod]
         public void InverseGammaTest() {
             for (double h = 1; h <= double.ScaleB(1, 100); h *= 2) {
                 for (double x = h; x < h * 2; x += h / 64) {
@@ -465,6 +540,31 @@ namespace DoubleDoubleTest.DDouble {
             PrecisionAssert.IsNaN(invgamma_ninf, nameof(invgamma_ninf));
             PrecisionAssert.IsNaN(invgamma_nan, nameof(invgamma_nan));
             PrecisionAssert.AreEqual(1.5d, invgamma_polar, nameof(invgamma_polar));
+        }
+
+        [TestMethod]
+        // Inverting the large-argument digamma series gives exp(x) + 1/2 - exp(-x)/24.
+        // https://dlmf.nist.gov/5.11.E2
+        [DataRow(39.99999999999999d, "2.3538526683701831339498535078132920851771336243885262e17")]
+        [DataRow(40d, "2.3538526683701998590789991074903480433185685661740592e17")]
+        [DataRow(40.00000000000001d, "2.3538526683702165842081447072862431916505577453886699e17")]
+        [DataRow(63.99999999999999d, "6.235149080811572579510381189983316900121374642750402853e27")]
+        [DataRow(64d, "6.235149080811616882909238709428469744831391846235799914e27")]
+        [DataRow(64.00000000000001d, "6.235149080811705489706953749263159181082214752508922116e27")]
+        [DataRow(65d, "1.694889244410333714141783611487197494892623622551650491e28")]
+        [DataRow(70d, "2.515438670919167006265781174252612961407412973383140513e30")]
+        public void InverseDigammaRetainsHalfUnitAcrossPositiveCutoffTest(double x, string expected) {
+            PrecisionAssert.AlmostEqual(ddouble.Parse(expected), ddouble.InverseDigamma(x), 2e-30d);
+        }
+
+        [TestMethod]
+        public void InverseDigammaAcrossNegativeReciprocalCutoffTest() {
+            double cutoff = double.ScaleB(1d, 128);
+            foreach (double x in new[] { double.BitDecrement(cutoff), cutoff, double.BitIncrement(cutoff) }) {
+                PrecisionAssert.AlmostEqual(ddouble.One, x * ddouble.InverseDigamma(-x), 2e-30d);
+            }
+
+            Assert.AreEqual((ddouble)double.ScaleB(1d, -1024), ddouble.InverseDigamma(-double.MaxValue));
         }
 
         [TestMethod]

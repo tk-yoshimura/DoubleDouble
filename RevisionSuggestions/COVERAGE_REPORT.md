@@ -1,8 +1,8 @@
 # Branch coverage report
 
-The table covers functions investigated in the May and December 2026 coverage changes (`12570c7`, `d4e5126`, `c7c4ffb`, `c9c45a0`, `1629416`) and in the issue records in this directory. This follow-up examines the logarithm table, the cached theta product, and the complementary error function approximations.
+The table covers functions investigated in the May and December 2026 coverage changes (`12570c7`, `d4e5126`, `c7c4ffb`, `c9c45a0`, `1629416`) and in the issue records in this directory. This follow-up examines inverse gamma and digamma at their dispatch boundaries and the backward recurrence for integer-order Bessel Y.
 
-The preceding Debug run passed 1,118 `DoubleDoubleTest` cases, and the follow-up passed 1,166. Both used Coverlet 6.0.4 in single-hit mode. Percentages use covered branch outcomes divided by instrumented branch outcomes. Rows with multiple overloads sum their branch counts. `N/A` denotes zero instrumented branch outcomes in the follow-up, including routines that were removed.
+The baseline Debug run passed 1,203 `DoubleDoubleTest` cases, and the follow-up passed 1,221. Both used Coverlet 6.0.4 in single-hit mode. Percentages use covered branch outcomes divided by instrumented branch outcomes. Rows with multiple overloads sum their branch counts. `N/A` denotes zero instrumented branch outcomes in the follow-up, including routines that were removed.
 
 | Function | Coverage | Note | Date |
 | --- | ---: | --- | --- |
@@ -44,8 +44,9 @@ The preceding Debug run passed 1,118 `DoubleDoubleTest` cases, and the follow-up
 | `ddouble.Consts.Bessel.AmosPowerSeries.BesselK` | 66.67% | 4/6 branches covered. Tests verify finite results and true overflow at order 33/16 for both scale modes. Both uncovered outcomes belong to the NaN recovery condition at [L2218](../DoubleDouble/DDouble/DDouble_bessel.cs#L2218). Public dispatch filters NaN inputs. | 2026-12-22 |
 | `ddouble.Consts.Bessel.MillerBackward.BesselIPsiTable` constructor | N/A | Previously 0/2. Removed the private table after confirming it was never instantiated. | 2026-12-22 |
 | `ddouble.Consts.Bessel.MillerBackward.BesselIPsiTable.Value` | N/A | Previously 0/4. Removed with the unused table. | 2026-12-22 |
-| `ddouble.Consts.Bessel.MillerBackward.BesselY0Kernel` | 87.5% | 7/8 branches covered. Previously 6/8. Integer and real order-zero tests check the Hankel cutoff and its binary64 neighbors. The cache miss and hit were both observed in the full run and in an isolated run. The uncovered outcome is the Debug iteration-count assertion. [Series reference](https://dlmf.nist.gov/10.8.E2) | 2026-12-22 |
-| `ddouble.Consts.Bessel.MillerBackward.BesselY1Kernel` | 83.33% | 10/12 branches covered. Previously 11/12. The shared eta table was already populated when order one ran in the full suite. The isolated order-one-first test covered the cache miss and measured 11/12, leaving the Debug iteration-count assertion. | 2026-12-22 |
+| `ddouble.Consts.Bessel.MillerBackward.BesselY0Kernel` | 75% | 6/8 branches covered in the full run. Previously 7/8. The higher-order kernel initialized the shared eta table first. An isolated order-zero run measured 7/8, with the Debug iteration-count assertion as the remaining outcome. [Series reference](https://dlmf.nist.gov/10.8.E2) | 2026-12-30 |
+| `ddouble.Consts.Bessel.MillerBackward.BesselY1Kernel` | 66.67% | 8/12 branches covered in the full run. Previously 10/12. The higher-order kernel initialized the shared eta and xi tables first. An isolated order-one-first run measured 11/12, with the Debug iteration-count assertion as the remaining outcome. | 2026-12-30 |
+| `ddouble.Consts.Bessel.MillerBackward.BesselYNKernel` | 92.86% | 13/14 branches covered in both the full and isolated runs. Previously 11/14 in the full run. Tests bracket the series and Hankel cutoffs at orders two and three and cover cache initialization, reuse, and negative-order reflection. The uncovered outcome is the Debug iteration-count assertion. [Series reference](https://dlmf.nist.gov/10.8.E1) | 2026-12-30 |
 | `ddouble.Consts.Bessel.PowerSeries.BesselY0Kernel` | 100% | 14/14 branches covered. The existing series-cutoff tests cover integer and real order-zero calls below and at the lower boundary of the backward recurrence. | 2026-12-22 |
 | `ddouble.Consts.Log.GenerateLog2Table` | 100% | 2/2 branches covered. The table tests verify exact values at both endpoints and public Log2 evaluations at lookup boundaries. | 2026-12-22 |
 | `ddouble.Consts.Log.Log2Prime` | 75% | 3/4 branches covered. Verified the exact endpoint and interior approximation through table generation and Log2. The uncovered outcome is the Debug range assertion. [L112](../DoubleDouble/DDouble/DDouble_log.cs#L112) | 2026-12-22 |
@@ -93,6 +94,16 @@ The preceding Debug run passed 1,118 `DoubleDoubleTest` cases, and the follow-up
 | `ddouble.Hypot` | 100% | 10/10 branches covered. | 2026-12-22 |
 | `ddouble.IncompleteBeta` | 100% | 16/16 branches covered. | 2026-12-22 |
 | `ddouble.IncompleteBetaRegularized` | 100% | 30/30 branches covered. | 2026-12-22 |
+| `ddouble.InverseDigamma` | 78.57% | 44/56 branches covered. The positive tail keeps the half-unit correction from 40. Reference values bracket the old and new positive cutoffs and the negative reciprocal cutoff. The uncovered outcomes are table exhaustion and Debug assertions. [Digamma expansion](https://dlmf.nist.gov/5.11.E2) | 2026-12-30 |
+| `ddouble.InverseErf` | 100% | 8/8 branches covered. Tests verify both signs of the rounded linear term and preserve signed zero. | 2026-12-30 |
+| `ddouble.InverseErfc` | 100% | 18/18 branches covered. Independent reference values bracket the five Padé cutoffs and cover subnormal probabilities and reflection about one. [Series reference](https://dlmf.nist.gov/7.6.E1) | 2026-12-30 |
+| `ddouble.InverseErfUtil.InverseErfcLtRcpBinpow1` | 75% | 3/4 branches covered. Tests bracket the probability cutoffs at 2^-1 and 2^-4. The uncovered outcome is the Debug denominator assertion. | 2026-12-30 |
+| `ddouble.InverseErfUtil.InverseErfcLtRcpBinpow4` | 75% | 3/4 branches covered. Tests bracket the probability cutoffs at 2^-4 and 2^-16. The uncovered outcome is the Debug denominator assertion. | 2026-12-30 |
+| `ddouble.InverseErfUtil.InverseErfcLtRcpBinpow16` | 75% | 3/4 branches covered. Tests bracket the probability cutoffs at 2^-16 and 2^-64. The uncovered outcome is the Debug denominator assertion. | 2026-12-30 |
+| `ddouble.InverseErfUtil.InverseErfcLtRcpBinpow64` | 75% | 3/4 branches covered. Tests bracket the probability cutoffs at 2^-64 and 2^-256. The uncovered outcome is the Debug denominator assertion. | 2026-12-30 |
+| `ddouble.InverseErfUtil.InverseErfcLtRcpBinpow256` | 75% | 3/4 branches covered. Tests bracket 2^-256 and include the three smallest positive binary64 probabilities. The uncovered outcome is the Debug denominator assertion. | 2026-12-30 |
+| `ddouble.InverseErfUtil.InverseErfNearZero` | 100% | 4/4 branches covered. Previously 2/2. The tiny-input branch rounds the scaled linear term before restoring the exponent. Tests check both signs, the cutoff, and the corresponding offsets from one for InverseErfc. | 2026-12-30 |
+| `ddouble.InverseGamma` | 80% | 24/30 branches covered. Previously 25/32. Removed a repeated lower-bound check after domain validation. Tests bracket the lower domain limit and one and verify the largest finite arguments. The uncovered outcomes are table exhaustion and Debug assertions. | 2026-12-30 |
 | `ddouble.InverseIncompleteBeta` | 100% | 38/38 branches covered. | 2026-12-22 |
 | `ddouble.InverseIncompleteGammaUtil.Kernel` | 91.67% | 22/24 branches covered. Uncovered outcomes in the [iteration bound](../DoubleDouble/DDouble/DDouble_invincompgamma.cs#L130) and the [NaN correction guard](../DoubleDouble/DDouble/DDouble_invincompgamma.cs#L147). Shape-one cases exercise the continued-fraction switch, and shape-two cases verify the upper tail down to the least positive subnormal. Neither iteration-limit exhaustion nor a NaN correction was observed on these valid inputs. | 2026-12-22 |
 | `ddouble.InverseIncompleteGammaUtil.SmallShapeUpper` | 100% | 16/16 branches covered. | 2026-12-22 |
@@ -118,7 +129,8 @@ The preceding Debug run passed 1,118 `DoubleDoubleTest` cases, and the follow-up
 | `ddouble.Log2` | 100% | 10/10 branches covered. Previously 8/8. The exact terminal anchor avoids cancellation just below one. Tests cover binary64 neighbors, sparse offsets, and both sides of the terminal lookup midpoint. | 2026-12-22 |
 | `ddouble.LogBarnesG` | 100% | 18/18 branches covered. | 2026-12-22 |
 | `ddouble.LogBeta` | 100% | 18/18 branches covered. | 2026-12-22 |
-| `ddouble.LogGamma` | 96.88% | 31/32 branches covered. Uncovered outcomes at [L180](../DoubleDouble/DDouble/DDouble_gamma.cs#L180). The tests verify subnormal results near the two zeros and independent factorial and slope references across the Padé and Stirling boundaries. The sole uncovered outcome is the Debug Padé denominator assertion. | 2026-12-22 |
+| `ddouble.LogGamma` | 97.5% | 39/40 branches covered. Previously 31/32. Tests verify subnormal rounding on both sides of the zeros at one and two, the tiny-offset cutoff, and factorial and slope references across the Padé and Stirling boundaries. The sole uncovered outcome is the Debug Padé denominator assertion. [L187](../DoubleDouble/DDouble/DDouble_gamma.cs#L187) | 2026-12-30 |
+| `ddouble.LogGammaNearOnePade` | 75% | 3/4 branches covered. Tests bracket 1.5 with binary64 neighbors and check the result against the half-integer value and its local expansion. The uncovered outcome is the Debug denominator assertion. [L217](../DoubleDouble/DDouble/DDouble_gamma.cs#L217) | 2026-12-30 |
 | `ddouble.LowerIncompleteGamma` | 100% | 10/10 branches covered. | 2026-12-22 |
 | `ddouble.LowerIncompleteGammaRegularized` | 100% | 16/16 branches covered. | 2026-12-22 |
 | `ddouble.MathieuA` | 100% | 12/12 branches covered. | 2026-12-22 |
@@ -208,11 +220,16 @@ The preceding Debug run passed 1,118 `DoubleDoubleTest` cases, and the follow-up
 | `qdouble.operator checked ++` | N/A | 0/0 instrumented branches. | 2026-12-22 |
 | `qdouble.Parse` | 100% | 22/22 branches covered. | 2026-12-22 |
 | `qdouble.Pow` | 100% | 38/38 branches covered. | 2026-12-22 |
+| `qdouble.RadianReduction.AddProduct` | 100% | 14/14 branches covered. Tests exercise fixed-point products at moderate and large arguments and verify both input signs. | 2026-12-30 |
+| `qdouble.RadianReduction.MulWord` | 100% | 4/4 branches covered. Previously 3/4. The selected significand exercises a carry into the next word at binary exponents 0 and 512. Tests compare the radian sine, cosine, and tangent with independent high-precision values. | 2026-12-30 |
+| `qdouble.RadianReduction.ReadComponent` | 75% | 3/4 branches covered. Tests exercise extraction across word boundaries. The uncovered outcome is the zero return when the requested component has no bits left. [L283](../DoubleDouble/QDouble/QDouble_sincos.cs#L283) | 2026-12-30 |
+| `qdouble.RadianReduction.Reduce` | 78.57% | 11/14 branches covered. The remaining outcomes concern carry propagation during negation and detection of an empty fractional remainder. [L224](../DoubleDouble/QDouble/QDouble_sincos.cs#L224), [L230](../DoubleDouble/QDouble/QDouble_sincos.cs#L230), [L233](../DoubleDouble/QDouble/QDouble_sincos.cs#L233) | 2026-12-30 |
 | `qdouble.ReduceComponent` | 100% | 2/2 branches covered. Previously 1/2. Tests exercise low components immediately below, equal to, and immediately above the scalar divisor in magnitude, for both dividend signs. | 2026-12-22 |
 | `qdouble.RoundBinary` | 100% | 6/6 branches covered. | 2026-12-22 |
 | `qdouble.ScaleB` | 100% | 2/2 branches covered. Measured in the Ldexp overload that handles scaling. | 2026-12-22 |
 | `qdouble.SinCosCorrection` | N/A | Previously 1/2. Removed the zero check because the caller handles exact table points and the angle factor exceeds one. | 2026-12-22 |
 | `qdouble.SinPiHalf` | 100% | 20/20 branches covered. Tests verify the smallest subnormal offsets on either side of the zero table point. | 2026-12-22 |
+| `qdouble.SubtractRemainderProduct` | 100% | 8/8 branches covered. Previously 6/8. Tests exercise the third word of the divisor and trial quotients of zero and one in the extended remainder path. | 2026-12-30 |
 | `qdouble.ToDecimal` | 100% | 18/18 branches covered. | 2026-12-22 |
 | `qdouble.TruncateMantissa` | 100% | 8/8 branches covered. Previously 2/4. Exact rounding for large bit counts avoids intermediate overflow. Tests cover ties, subnormal tails, signed zeros, and nonfinite inputs. | 2026-12-22 |
 | `qdouble.TryConvertFrom` | 100% | 40/40 branches covered. Shared implementation for checked, saturating, and truncating conversions. | 2026-12-22 |
